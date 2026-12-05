@@ -1,26 +1,213 @@
 @import "tailwindcss";
 
+/*
+  GigEarn design tokens: "The Loom".
+  Ground: polished black. Threads: Aso-oke / Kente dyes.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --indigo-950: #050506;
+  --indigo-900: #0c0c0f;
+  --indigo-800: #16161b;
+  --indigo-700: #24242b;
+  --indigo-500: #4a4a58;
+  --cream: #f4ead5;
+  --cream-dim: #b9b09c;
+  --gold: #f5b700;
+  --gold-hot: #ffd25a;
+  --green: #22a565;
+  --madder: #e0492f;
+  --sky: #7cc4ff;
+  --plum: #b06ad9;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-ink: var(--indigo-950);
+  --color-night: var(--indigo-900);
+  --color-dusk: var(--indigo-800);
+  --color-adire: var(--indigo-700);
+  --color-adire-bright: var(--indigo-500);
+  --color-cream: var(--cream);
+  --color-cream-dim: var(--cream-dim);
+  --color-gold: var(--gold);
+  --color-gold-hot: var(--gold-hot);
+  --color-kente: var(--green);
+  --color-madder: var(--madder);
+  --color-sky: var(--sky);
+  --color-plum: var(--plum);
+  --font-display: var(--font-bricolage);
+  --font-serif: var(--font-instrument);
   --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-bricolage);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(255, 255, 255, 0.05), transparent 60%),
+    var(--indigo-950);
+  background-attachment: fixed;
+  color: var(--cream);
+  color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-bricolage), system-ui, sans-serif;
+  font-optical-sizing: auto;
+}
+
+::selection {
+  background: var(--gold);
+  color: var(--indigo-950);
+}
+
+/* Woven paper grain over everything: two crossed hairline grids + noise. */
+.grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.5) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.6) 0 1px, transparent 1px 3px);
+}
+
+/* The footer's Kente stripe, used as a divider and on card edges. */
+.strip {
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--gold) 0 14px,
+    var(--indigo-950) 14px 16px,
+    var(--green) 16px 22px,
+    var(--indigo-950) 22px 24px,
+    var(--madder) 24px 30px,
+    var(--indigo-950) 30px 32px,
+    var(--cream) 32px 34px,
+    var(--indigo-950) 34px 36px
+  );
+}
+
+/* Glossy black panel: lacquer sheen on top, deep falloff below. */
+.panel {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0) 38%),
+    radial-gradient(140% 90% at 15% 0%, rgba(255, 255, 255, 0.05), transparent 55%),
+    linear-gradient(170deg, #17171c, #0b0b0d 55%, #070708);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
+    0 30px 60px -30px rgba(0, 0, 0, 0.9);
+}
+
+/* A card with the footer's Kente stripe along its top edge. */
+.woven {
+  position: relative;
+  overflow: hidden;
+}
+.woven::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 6px;
+  z-index: 1;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--gold) 0 14px,
+    var(--indigo-950) 14px 16px,
+    var(--green) 16px 22px,
+    var(--indigo-950) 22px 24px,
+    var(--madder) 24px 30px,
+    var(--indigo-950) 30px 32px,
+    var(--cream) 32px 34px,
+    var(--indigo-950) 34px 36px
+  );
+}
+.woven:nth-child(3n + 2)::before {
+  background-position-x: -16px;
+}
+.woven:nth-child(3n + 3)::before {
+  background-position-x: -24px;
+}
+.woven-pad {
+  padding-top: 6px;
+}
+
+/* Stitched edge: dashed thread border. */
+.stitch {
+  background-image:
+    linear-gradient(90deg, var(--cream-dim) 50%, transparent 0),
+    linear-gradient(90deg, var(--cream-dim) 50%, transparent 0);
+  background-size: 8px 1px;
+  background-repeat: repeat-x;
+  background-position: 0 0, 0 100%;
+}
+
+.text-thread {
+  background: linear-gradient(90deg, var(--gold-hot), var(--gold) 35%, var(--madder) 62%, var(--gold) 82%, var(--gold-hot));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: thread-shift 6s linear infinite;
+}
+
+@keyframes thread-shift {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.rise {
+  animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes shuttle {
+  0% {
+    transform: translateX(-30%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }
