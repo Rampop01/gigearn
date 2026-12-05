@@ -1,12 +1,17 @@
 import Link from "next/link";
 import Hero from "@/components/landing/Hero";
 import HeddleShowcase from "@/components/landing/HeddleShowcase";
+import HowItWorks from "@/components/landing/HowItWorks";
 import { Logo } from "@/components/brand/Logo";
 
 export default function Home() {
   return (
     <main className="flex-1">
       <Hero />
+
+      <section className="mx-auto max-w-7xl scroll-mt-8 px-5 pt-24 sm:px-8">
+        <HowItWorks />
+      </section>
 
       <section className="mx-auto max-w-7xl px-5 py-24 sm:px-8">
         <HeddleShowcase />
@@ -64,8 +69,8 @@ export default function Home() {
               <span className="font-serif font-normal italic">Clean data.</span>
             </h3>
             <p className="mt-4 max-w-md text-cream/70">
-              Describe what you want to learn. AI drafts the survey and its hidden checks. Fund it once, and pay
-              only for answers that pass.
+              Build a survey, link the form you already have, or post a task. Fund it once, and pay only for work
+              that passes.
             </p>
             <span className="mt-8 inline-flex items-center gap-2 font-semibold text-sky transition group-hover:gap-4">
               Run a study <span aria-hidden>→</span>

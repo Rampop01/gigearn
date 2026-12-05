@@ -1,4 +1,4 @@
-import { grant, treasuryStatus } from "@/lib/fiber/treasury";
+import { grantStarter, treasuryStatus } from "@/lib/fiber/treasury";
 import { labDisabled } from "@/lib/fiber/lab-guard";
 import { connection } from "next/server";
 
@@ -20,7 +20,8 @@ export async function POST(req: Request) {
   const { address } = (await req.json()) as { address?: string };
   if (!address) return Response.json({ error: "address required" }, { status: 400 });
   try {
-    return Response.json({ txHash: await grant(address, 103n) });
+    const r = await grantStarter(address);
+    return Response.json(r ? { txHash: r.txHash, amount: Number(r.amount) } : { txHash: null, note: "already has enough" });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
   }

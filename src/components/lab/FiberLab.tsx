@@ -94,11 +94,11 @@ export default function FiberLab() {
   const getStarter = () =>
     run("starter CKB", async () => {
       const r = (await (await fetch("/api/treasury/grant", { method: "POST", body: JSON.stringify({ address }) })).json()) as {
-        txHash?: string;
+        txHash?: string | null;
         error?: string;
       };
       if (r.error) throw new Error(r.error);
-      add(`starter CKB sent · tx ${r.txHash?.slice(0, 14)}… (wait ~10-30 s for confirmation)`);
+      add(r.txHash ? `starter CKB sent · tx ${r.txHash.slice(0, 14)}… (wait ~10-30 s for confirmation)` : "node already has enough starter CKB");
     });
 
   const openChannel = () =>
@@ -136,7 +136,7 @@ export default function FiberLab() {
       <div className="mt-6 grid gap-2 sm:grid-cols-2">
         <button disabled={busy || !!pubkey} onClick={start} className="rounded-xl bg-cream px-4 py-3 font-bold text-ink disabled:opacity-40">1 · Start node + connect hub</button>
         <button disabled={busy || !address} onClick={getStarter} className="rounded-xl bg-cream px-4 py-3 font-bold text-ink disabled:opacity-40">2 · Get starter CKB</button>
-        <button disabled={busy || !pubkey || (balance ?? 0) < 100} onClick={openChannel} className="rounded-xl bg-cream px-4 py-3 font-bold text-ink disabled:opacity-40">3 · Hub opens one-way channel</button>
+        <button disabled={busy || !pubkey || (balance ?? 0) < 160} onClick={openChannel} className="rounded-xl bg-cream px-4 py-3 font-bold text-ink disabled:opacity-40">3 · Hub opens one-way channel</button>
         <button disabled={busy || !ready} onClick={pay} className="rounded-xl bg-gold px-4 py-3 font-bold text-ink disabled:opacity-40">4 · Hub pays 1 CKB</button>
       </div>
       <dl className="panel mt-6 space-y-1 rounded-2xl p-4 break-all">

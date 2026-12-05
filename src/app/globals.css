@@ -47,6 +47,7 @@ html {
   background-attachment: fixed;
   color: var(--cream);
   color-scheme: dark;
+  scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
 }
 
