@@ -5,7 +5,7 @@ import type { Check, Payout, Question, Study, StudyKind, StudyPrivate, Submissio
 
 type Row = Record<string, unknown>;
 
-const DYES = ["#f5b700", "#22a565", "#e0492f", "#7cc4ff", "#b06ad9", "#f4ead5"];
+const DYES = ["#f5b700", "#22a565", "#e0492f", "#f4ead5"]; // the footer stripe's colours
 
 function toStudy(r: Row): StudyPrivate {
   return {

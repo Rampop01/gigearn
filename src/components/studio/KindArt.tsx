@@ -22,11 +22,11 @@ export default function KindArt({ kind, className = "" }: { kind: StudyKind; cla
     // a thread leaving the frame and coming back with a code
     return (
       <svg viewBox="0 0 120 90" className={className} aria-hidden>
-        <rect x="6" y="14" width="54" height="62" rx="10" fill="none" stroke="#7cc4ff" strokeWidth="2" strokeDasharray="4 4" />
+        <rect x="6" y="14" width="54" height="62" rx="10" fill="none" stroke="#f5b700" strokeWidth="2" strokeDasharray="4 4" />
         <path d="M30 45 C 60 10, 95 10, 104 40 S 80 82, 46 62" stroke="#f5b700" strokeWidth="3.5" fill="none" strokeLinecap="round" />
         <circle cx="104" cy="40" r="5" fill="#f5b700" />
-        <rect x="70" y="58" width="44" height="18" rx="5" fill="#0c0c0f" stroke="#7cc4ff" strokeWidth="1.5" />
-        <text x="92" y="71" textAnchor="middle" fontSize="10" fontFamily="monospace" fill="#7cc4ff">7K3Q</text>
+        <rect x="70" y="58" width="44" height="18" rx="5" fill="#0c0c0f" stroke="#f5b700" strokeWidth="1.5" />
+        <text x="92" y="71" textAnchor="middle" fontSize="10" fontFamily="monospace" fill="#f5b700">7K3Q</text>
         {[0, 1, 2].map((i) => (
           <rect key={i} x="16" y={26 + i * 14} width={30 - i * 6} height="5" rx="2.5" fill="#f4ead5" opacity={0.5} />
         ))}

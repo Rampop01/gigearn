@@ -215,11 +215,11 @@ export default function StudyManage() {
                           ))}
                         </dl>
                       )}
-                      {study.kind === "external" && <p className="mt-3">Code entered: <code className="font-mono text-sky">{s.code}</code></p>}
+                      {study.kind === "external" && <p className="mt-3">Code entered: <code className="font-mono text-gold">{s.code}</code></p>}
                       {study.kind === "job" && <p className="mt-3 whitespace-pre-wrap rounded-2xl bg-night/70 p-4">{s.proof}</p>}
                       {s.status === "review" && (
                         <div className="mt-4 flex gap-2">
-                          <button onClick={() => void decide(s.id, true)} className="rounded-full bg-kente px-5 py-2.5 font-bold text-ink">
+                          <button onClick={() => void decide(s.id, true)} className="rounded-full bg-gold px-5 py-2.5 font-bold text-ink">
                             Approve & pay {fmtCkb(study.reward)} CKB
                           </button>
                           <button onClick={() => void decide(s.id, false)} className="rounded-full border border-madder/50 px-5 py-2.5 font-semibold text-madder">
@@ -250,8 +250,8 @@ export default function StudyManage() {
             <div className="panel woven rounded-[24px] p-5">
               <p className="font-display text-lg font-bold">Completion code</p>
               <p className="mt-1 text-sm text-cream-dim">Show this on the last page of your survey. Workers paste it here to get paid.</p>
-              <div className="mt-4 flex items-center justify-between rounded-2xl border border-sky/30 bg-sky/10 px-4 py-3">
-                <span className="font-mono text-2xl font-bold tracking-[0.2em] text-sky">{study.completionCode}</span>
+              <div className="mt-4 flex items-center justify-between rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3">
+                <span className="font-mono text-2xl font-bold tracking-[0.2em] text-gold">{study.completionCode}</span>
                 <Copy text={study.completionCode} />
               </div>
               <p className="mt-4 text-sm text-cream-dim">Each worker arrives with their ID in the link:</p>

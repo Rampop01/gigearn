@@ -34,7 +34,7 @@ export function seedIfEmpty(d: DatabaseSync) {
     "A 6-minute Google Form about how you use your phone.", "Tech", "#e0492f", 15, 30, 6,
     null, "/sample-survey", "7K3Q-9FXA", null, null, null, "auto", now - 1000);
   ins.run("GE-TEST3", "job", "Test our sign-up flow and report one bug", "Kora Wallet",
-    "Create an account in our test app and tell us the first thing that confused you.", "App testing", "#7cc4ff", 25, 15, 10,
+    "Create an account in our test app and tell us the first thing that confused you.", "App testing", "#f5b700", 25, 15, 10,
     null, null, null,
     "1. Open https://example.com/kora-test (test build).\n2. Create an account with any email.\n3. Try to send a test payment.\n4. Describe the first thing that confused you, with the screen name.",
     "text", "Mentions a specific screen and a concrete problem. At least 2 sentences.", "manual", now);

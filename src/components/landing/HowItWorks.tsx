@@ -25,7 +25,7 @@ const STEPS: Record<Side, { title: string; body: string }[]> = {
 const VERTICAL_STRIPE =
   "repeating-linear-gradient(180deg, var(--gold) 0 14px, #050506 14px 16px, var(--green) 16px 22px, #050506 22px 24px, var(--madder) 24px 30px, #050506 30px 32px, var(--cream) 32px 34px, #050506 34px 36px)";
 
-const ACCENT: Record<Side, string> = { workers: "var(--gold)", researchers: "var(--sky)" };
+const ACCENT: Record<Side, string> = { workers: "var(--gold)", researchers: "var(--gold)" };
 
 /** "How it works": a switch between the two sides, with steps joined by a woven connector. */
 export default function HowItWorks() {
@@ -107,7 +107,6 @@ export default function HowItWorks() {
                   borderColor: on || done ? accent : "rgba(244,234,213,0.15)",
                   background: on ? accent : "#0c0c0f",
                   color: on ? "#050506" : done ? accent : "rgba(244,234,213,0.6)",
-                  boxShadow: on ? `0 0 0 6px color-mix(in srgb, ${accent} 18%, transparent), 0 0 40px -6px ${accent}` : "none",
                 }}
               >
                 {done ? "✓" : String(i + 1).padStart(2, "0")}

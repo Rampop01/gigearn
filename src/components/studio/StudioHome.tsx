@@ -20,7 +20,7 @@ export const KINDS: { kind: StudyKind; title: string; line: string; examples: st
     title: "Use your own survey link",
     line: "Google Forms, Typeform, Qualtrics… Participants come back with your completion code.",
     examples: "Academic studies · existing questionnaires",
-    accent: "#7cc4ff",
+    accent: "#f5b700",
   },
   {
     kind: "job",
@@ -47,13 +47,13 @@ export default function StudioHome() {
 
       <section className="rise mt-10 flex flex-wrap items-end justify-between gap-4 lg:mt-14">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-sky">Research studio</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-gold">Research studio</p>
           <h1 className="mt-2 font-display text-4xl font-extrabold leading-[0.95] tracking-tight [font-stretch:85%] sm:text-6xl">
             {studies?.length ? "Your projects" : "What do you need done?"}
           </h1>
         </div>
         {!!studies?.length && (
-          <Link href="/studio/new" className="rounded-full bg-sky px-6 py-3.5 font-bold text-ink shadow-[0_0_40px_-10px_#7cc4ff]">
+          <Link href="/studio/new" className="rounded-full bg-gold px-6 py-3.5 font-bold text-ink">
             + New project
           </Link>
         )}

@@ -97,7 +97,7 @@ export default function WorkHome() {
                 <span className="pb-1 font-display text-2xl font-bold text-gold lg:text-3xl">CKB</span>
               </div>
               <div className="mt-4 flex flex-wrap gap-2 text-xs">
-                <span className={`rounded-full px-3 py-1.5 font-semibold backdrop-blur ${trusted ? "bg-kente/20 text-kente" : "bg-sky/20 text-sky"}`}>
+                <span className={`rounded-full px-3 py-1.5 font-semibold backdrop-blur ${trusted ? "bg-kente/20 text-kente" : "bg-gold/20 text-gold"}`}>
                   ● {trusted ? "Trusted" : "New worker"} · {payouts.length} approved
                 </span>
                 {payouts.length > 0 ? (
@@ -120,7 +120,7 @@ export default function WorkHome() {
             >
               <span className="shrink-0 text-sm text-cream-dim">Have a project ID?</span>
               <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="GE-7K3Q9" className="min-w-0 flex-1 bg-transparent font-mono uppercase tracking-wider outline-none placeholder:text-cream/25" />
-              <button className="rounded-full bg-cream px-4 py-2 text-sm font-bold text-ink">Open</button>
+              <button className="rounded-full bg-gold px-4 py-2 text-sm font-bold text-ink">Open</button>
             </form>
           </div>
         </div>

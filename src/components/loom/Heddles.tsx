@@ -8,7 +8,7 @@ export type HeddleStep = { key: string; label: string; detail?: string; status: 
 
 const TONE: Record<HeddleStatus, string> = {
   idle: "rgba(244,234,213,0.18)",
-  running: DYES.sky,
+  running: DYES.goldHot,
   pass: DYES.green,
   flag: DYES.gold,
   fail: DYES.madder,

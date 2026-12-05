@@ -16,8 +16,6 @@
   --gold-hot: #ffd25a;
   --green: #22a565;
   --madder: #e0492f;
-  --sky: #7cc4ff;
-  --plum: #b06ad9;
 }
 
 @theme inline {
@@ -32,8 +30,6 @@
   --color-gold-hot: var(--gold-hot);
   --color-kente: var(--green);
   --color-madder: var(--madder);
-  --color-sky: var(--sky);
-  --color-plum: var(--plum);
   --font-display: var(--font-bricolage);
   --font-serif: var(--font-instrument);
   --font-mono: var(--font-geist-mono);

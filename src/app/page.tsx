@@ -62,7 +62,7 @@ export default function Home() {
             </span>
           </Link>
           <Link href="/studio" className="group panel woven rounded-[28px] p-7 sm:p-10">
-            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-sky">For researchers</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-gold">For researchers</p>
             <h3 className="mt-3 font-display text-4xl font-extrabold leading-[0.95] tracking-tight [font-stretch:85%] sm:text-5xl">
               Real people.
               <br />
@@ -72,7 +72,7 @@ export default function Home() {
               Build a survey, link the form you already have, or post a task. Fund it once, and pay only for work
               that passes.
             </p>
-            <span className="mt-8 inline-flex items-center gap-2 font-semibold text-sky transition group-hover:gap-4">
+            <span className="mt-8 inline-flex items-center gap-2 font-semibold text-gold transition group-hover:gap-4">
               Run a study <span aria-hidden>→</span>
             </span>
           </Link>

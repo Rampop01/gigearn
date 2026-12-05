@@ -8,8 +8,6 @@ export const DYES = {
   goldHot: "#ffd25a",
   green: "#22a565",
   madder: "#e0492f",
-  sky: "#7cc4ff",
-  plum: "#b06ad9",
   cream: "#f4ead5",
   indigo: "#24242b",
   indigoDeep: "#0c0c0f",

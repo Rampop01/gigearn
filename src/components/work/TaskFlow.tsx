@@ -176,7 +176,7 @@ function Survey({ study, onStart, onSubmit }: { study: Study; onStart: () => Pro
         </Intro>
         <Bottom>
           <Primary
-            dye={study.dye}
+           
             disabled={busy}
             onClick={async () => {
               setBusy(true);
@@ -225,7 +225,7 @@ function Survey({ study, onStart, onSubmit }: { study: Study; onStart: () => Pro
             Back
           </button>
         )}
-        <Primary dye={study.dye} disabled={!ok} onClick={() => (last ? onSubmit(answers) : setI(i + 1))}>
+        <Primary disabled={!ok} onClick={() => (last ? onSubmit(answers) : setI(i + 1))}>
           {last ? "Submit & get paid" : "Next"}
         </Primary>
       </Bottom>
@@ -257,7 +257,7 @@ function External({ study, sub, onStart, onSubmit }: { study: Study; sub: Submis
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               placeholder="XXXX-XXXX"
               autoCapitalize="characters"
-              className="w-full rounded-2xl border border-cream/15 bg-night/70 px-5 py-4 text-center font-mono text-2xl tracking-[0.3em] outline-none focus:border-sky/60"
+              className="w-full rounded-2xl border border-cream/15 bg-night/70 px-5 py-4 text-center font-mono text-2xl tracking-[0.3em] outline-none focus:border-gold/60"
             />
           </label>
         )}
@@ -265,7 +265,7 @@ function External({ study, sub, onStart, onSubmit }: { study: Study; sub: Submis
       <Bottom>
         {!opened ? (
           <Primary
-            dye={study.dye}
+           
             onClick={async () => {
               window.open(link, "_blank", "noopener");
               await onStart();
@@ -279,7 +279,7 @@ function External({ study, sub, onStart, onSubmit }: { study: Study; sub: Submis
             <a href={link} target="_blank" rel="noopener noreferrer" className="rounded-full border border-cream/20 px-5 py-4 font-semibold">
               Reopen ↗
             </a>
-            <Primary dye={study.dye} disabled={code.replace(/[\s-]/g, "").length < 6} onClick={() => onSubmit(code)}>
+            <Primary disabled={code.replace(/[\s-]/g, "").length < 6} onClick={() => onSubmit(code)}>
               Submit code & get paid
             </Primary>
           </>
@@ -322,7 +322,7 @@ function Job({ study, sub, onStart, onSubmit }: { study: Study; sub: Submission 
       <Bottom>
         {!started ? (
           <Primary
-            dye={study.dye}
+           
             onClick={async () => {
               await onStart();
               setStarted(true);
@@ -331,7 +331,7 @@ function Job({ study, sub, onStart, onSubmit }: { study: Study; sub: Submission 
             Start task · {fmtCkb(study.reward)} CKB
           </Primary>
         ) : (
-          <Primary dye={study.dye} disabled={!ok} onClick={() => onSubmit(proof)}>
+          <Primary disabled={!ok} onClick={() => onSubmit(proof)}>
             Submit for review
           </Primary>
         )}
@@ -365,7 +365,7 @@ function Result({ study, sub }: { study: Study; sub: Submission }) {
           </span>
         ))}
       </div>
-      <Link href="/work" className="mt-10 inline-block rounded-full bg-cream px-6 py-3.5 font-bold text-ink">
+      <Link href="/work" className="mt-10 inline-block rounded-full bg-gold px-6 py-3.5 font-bold text-ink">
         Find more projects
       </Link>
       <span className="sr-only">{study.id}</span>
@@ -379,13 +379,12 @@ function Bottom({ children }: { children: React.ReactNode }) {
   return <div className="sticky bottom-4 mt-8 flex gap-3">{children}</div>;
 }
 
-function Primary({ dye, disabled, onClick, children }: { dye: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+function Primary({ disabled, onClick, children }: { disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       disabled={disabled}
       onClick={onClick}
-      className="flex-1 rounded-full py-4 font-display text-lg font-extrabold text-ink transition disabled:opacity-30"
-      style={{ background: dye, boxShadow: disabled ? "none" : `0 0 40px -6px ${dye}` }}
+      className="flex-1 rounded-full bg-gold py-4 font-display text-lg font-extrabold text-ink transition disabled:opacity-30"
     >
       {children}
     </button>

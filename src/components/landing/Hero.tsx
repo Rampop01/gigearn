@@ -35,12 +35,12 @@ export default function Hero() {
           <Link href="/studio" className="hidden rounded-full px-4 py-2 text-cream-dim hover:text-cream sm:inline-block">
             For researchers
           </Link>
-          <span className="mr-2 hidden rounded-full border border-cream/15 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-sky sm:inline-block">
+          <span className="mr-2 hidden rounded-full border border-cream/15 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-gold sm:inline-block">
             Testnet
           </span>
           <Link
             href="/work"
-            className="rounded-full bg-cream px-4 py-2 font-semibold text-ink transition hover:bg-gold"
+            className="rounded-full bg-gold px-4 py-2 font-semibold text-ink transition hover:bg-gold-hot"
           >
             Start earning
           </Link>
@@ -72,7 +72,7 @@ export default function Hero() {
         <div className="rise mt-8 flex flex-wrap items-center gap-3" style={{ animationDelay: "0.65s" }}>
           <Link
             href="/work"
-            className="group relative overflow-hidden rounded-full bg-gold px-6 py-3.5 font-bold text-ink shadow-[0_0_40px_-8px_rgba(245,183,0,0.8)]"
+            className="group relative overflow-hidden rounded-full bg-gold px-6 py-3.5 font-bold text-ink"
           >
             <span className="relative z-10">Start earning →</span>
             <span className="absolute inset-y-0 left-0 w-1/3 bg-white/40 blur-md [animation:shuttle_1.6s_linear_infinite]" />

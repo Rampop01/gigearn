@@ -128,7 +128,7 @@ export default function PayoutMoment({
               <div className={`panel mt-4 rounded-3xl p-6 ${phase === "rejected" ? "border-madder/40" : ""}`}>
                 <p className="text-lg leading-relaxed">{phase === "error" ? error : result?.reason}</p>
                 {phase === "review" && <p className="mt-3 text-sm text-cream-dim">You&apos;ll find it under “Waiting for review”. Payment is automatic once approved.</p>}
-                <button onClick={() => onDone(null)} className="mt-6 w-full rounded-full bg-cream py-4 font-bold text-ink">
+                <button onClick={() => onDone(null)} className="mt-6 w-full rounded-full bg-gold py-4 font-bold text-ink">
                   Back to projects
                 </button>
               </div>
@@ -161,8 +161,8 @@ export default function PayoutMoment({
             )}
             <button
               onClick={() => onDone(result.payout!.id)}
-              className="rise mb-10 mt-auto w-full max-w-sm rounded-full py-4 font-display text-lg font-extrabold text-ink"
-              style={{ background: dye, animationDelay: "0.6s", boxShadow: `0 0 50px -8px ${dye}` }}
+              className="rise mb-10 mt-auto w-full max-w-sm rounded-full bg-gold py-4 font-display text-lg font-extrabold text-ink"
+              style={{ animationDelay: "0.6s" }}
             >
               Weave it into my cloth
             </button>

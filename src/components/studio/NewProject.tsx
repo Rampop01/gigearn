@@ -25,7 +25,7 @@ const ATTENTION: Question = {
 };
 
 const field =
-  "w-full rounded-2xl border border-cream/12 bg-night/70 px-4 py-3.5 text-base outline-none transition placeholder:text-cream/30 focus:border-sky/60 focus:bg-night";
+  "w-full rounded-2xl border border-cream/12 bg-night/70 px-4 py-3.5 text-base outline-none transition placeholder:text-cream/30 focus:border-gold/60 focus:bg-night";
 
 export default function NewProject() {
   const router = useRouter();
@@ -255,7 +255,7 @@ export default function NewProject() {
                     <ol className="mt-3 space-y-2">
                       <li>
                         1. Each worker opens your link with their GigEarn ID added, e.g.{" "}
-                        <code className="break-all rounded bg-cream/8 px-1.5 py-0.5 font-mono text-xs text-sky">
+                        <code className="break-all rounded bg-cream/8 px-1.5 py-0.5 font-mono text-xs text-gold">
                           {(externalUrl.trim() || "https://forms.gle/…") + (externalUrl.includes("?") ? "&" : "?")}gigearn_id=W-4F2Q9
                         </code>
                         , so you can match responses.
@@ -295,7 +295,7 @@ export default function NewProject() {
                 </div>
               )}
 
-              <Nav back={() => setStep(0)} next={() => setStep(2)} ok={contentOk} accent={accent} />
+              <Nav back={() => setStep(0)} next={() => setStep(2)} ok={contentOk} />
             </div>
           )}
 
@@ -333,7 +333,7 @@ export default function NewProject() {
                   </div>
                 </div>
               )}
-              <Nav back={() => setStep(1)} next={() => setStep(3)} ok={reward > 0 && places > 0 && minutes > 0} accent={accent} />
+              <Nav back={() => setStep(1)} next={() => setStep(3)} ok={reward > 0 && places > 0 && minutes > 0} />
             </div>
           )}
 
@@ -374,8 +374,7 @@ export default function NewProject() {
                 <button
                   disabled={busy}
                   onClick={publish}
-                  className="mt-5 w-full rounded-full py-4 font-display text-lg font-extrabold text-ink disabled:opacity-50"
-                  style={{ background: accent, boxShadow: `0 0 40px -10px ${accent}` }}
+                  className="mt-5 w-full rounded-full bg-gold py-4 font-display text-lg font-extrabold text-ink disabled:opacity-50"
                 >
                   {busy ? "Publishing…" : "Fund & publish"}
                 </button>
@@ -392,13 +391,13 @@ export default function NewProject() {
   );
 }
 
-function Nav({ back, next, ok, accent }: { back: () => void; next: () => void; ok: boolean; accent: string }) {
+function Nav({ back, next, ok }: { back: () => void; next: () => void; ok: boolean }) {
   return (
     <div className="mt-10 flex gap-3">
       <button onClick={back} className="rounded-full border border-cream/20 px-6 py-3.5 font-semibold">
         Back
       </button>
-      <button disabled={!ok} onClick={next} className="rounded-full px-8 py-3.5 font-bold text-ink transition disabled:opacity-30" style={{ background: accent }}>
+      <button disabled={!ok} onClick={next} className="rounded-full bg-gold px-8 py-3.5 font-bold text-ink transition disabled:opacity-30">
         Continue
       </button>
     </div>
