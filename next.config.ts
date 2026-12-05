@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Fiber WASM node packages (per the official Fiber WASM tutorial)
+  transpilePackages: ["@fiber-pay/sdk", "@nervosnetwork/fiber-js"],
   turbopack: {
     rules: {
       "*.css": {
@@ -11,6 +12,18 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  // The browser Fiber node needs SharedArrayBuffer, so pages must be cross-origin isolated.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
+        ],
+      },
+    ];
   },
 };
 
