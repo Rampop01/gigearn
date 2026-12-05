@@ -1,16 +1,23 @@
 # GigEarn
 
-Researchers post surveys and small tasks. People anywhere answer them, every answer is checked, and the ones that pass get paid in CKB over Fiber within seconds.
+Students, researchers and teams post surveys and paid tasks. People anywhere answer them, every answer is checked, and the ones that pass get paid in CKB over Fiber within seconds.
 
 Built for the CKBoost "Show Me the Use Case" Fiber hackathon. **Testnet only.**
 
 ## Why
 
-Paid survey and micro-task sites make workers wait. Payouts are often held until you reach a $10 minimum, then sent 30 days later, minus fees. Small rewards like 0.50 are not worth paying out one at a time with cards or bank transfers.
+For workers:
 
-On the other side, researchers pay for answers from bots and people who click through without reading.
+- **Many paid survey and task platforms won't take you.** A lot of them only accept people from a short list of countries, or can't pay out to much of Africa, South Asia and Latin America. Even where sign-up works, the payout methods often don't.
+- **You wait to get paid.** Payouts are often held until you reach a $10 minimum, then sent 30 days later, minus fees. Small rewards like 0.50 are not worth paying out one at a time with cards or bank transfers.
 
-GigEarn checks each submission when it comes in and pays for the ones that pass. Fiber makes a single 8 CKB payment cheap and instant, so there is no minimum and no waiting.
+For the people asking:
+
+- **Students and researchers struggle to get responses.** A final-year project or thesis survey gets shared in group chats and gets a handful of replies. Paid panels exist but are expensive, and many don't reach the people the study is about.
+- **Bad answers cost money.** Researchers pay for answers from bots and people who click through without reading.
+- **Small jobs have no simple place.** Testing an app, writing a review or labelling some data is too small for a freelance site, but someone still has to do it and get paid.
+
+GigEarn checks each submission when it comes in and pays for the ones that pass. Anyone with a browser can take part, wherever they are. Fiber makes a single 8 CKB payment cheap and instant, so there is no minimum and no waiting.
 
 ## What you can do
 
@@ -18,7 +25,7 @@ GigEarn checks each submission when it comes in and pays for the ones that pass.
 
 - **Survey built here.** Questions are written in GigEarn, and you can add an attention check with a known correct answer.
 - **Your own survey link** (Google Forms, Typeform, ...). Workers open your link with `?gigearn_id=W-XXXXXX` added so you can match responses. You put the completion code GigEarn gives you on the last page of your survey. Workers paste it back to get paid.
-- **A task.** You write a brief and say what proof you want, either text or a link. You approve or reject each submission yourself, and approval pays the worker.
+- **A paid task or small job.** For example, testing an app, writing a review, or labelling data. You write a brief and say what proof you want, either text or a link. You approve or reject each submission yourself, and approval pays the worker.
 
 The project page shows submissions with the result of each check. You can approve, reject with a reason, or export a CSV.
 
