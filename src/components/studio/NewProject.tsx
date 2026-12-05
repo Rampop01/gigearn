@@ -1,0 +1,439 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import AppHeader from "@/components/app/AppHeader";
+import KindArt from "@/components/studio/KindArt";
+import { KINDS } from "@/components/studio/StudioHome";
+import { api } from "@/lib/client";
+import { FEE_RATE, type Question, type StudyKind, type StudyPrivate } from "@/lib/types";
+
+const STEPS = ["Type", "Content", "People & pay", "Review & fund"];
+
+const TEMPLATE: Question[] = [
+  { id: "q1", type: "single", text: "How often do you …?", options: ["Daily", "Weekly", "Monthly", "Rarely"] },
+  { id: "q2", type: "scale", text: "How satisfied are you with …?", min: "Not at all", max: "Very" },
+  { id: "q3", type: "text", text: "What would you change about …, and why?" },
+];
+
+const ATTENTION: Question = {
+  id: "qa",
+  type: "single",
+  text: "To show you're reading carefully, please choose “Rarely”.",
+  options: ["Always", "Often", "Rarely", "Never"],
+  gold: "Rarely",
+};
+
+const field =
+  "w-full rounded-2xl border border-cream/12 bg-night/70 px-4 py-3.5 text-base outline-none transition placeholder:text-cream/30 focus:border-sky/60 focus:bg-night";
+
+export default function NewProject() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const initial = (["survey", "external", "job"] as const).find((k) => k === params.get("kind"));
+  const [step, setStep] = useState(initial ? 1 : 0);
+  const [kind, setKind] = useState<StudyKind>(initial ?? "survey");
+  const [title, setTitle] = useState("");
+  const [org, setOrg] = useState("");
+  const [summary, setSummary] = useState("");
+  const [questions, setQuestions] = useState<Question[]>(TEMPLATE);
+  const [externalUrl, setExternalUrl] = useState("");
+  const [brief, setBrief] = useState("");
+  const [deliverable, setDeliverable] = useState<"text" | "link">("text");
+  const [criteria, setCriteria] = useState("");
+  const [reward, setReward] = useState(10);
+  const [places, setPlaces] = useState(50);
+  const [minutes, setMinutes] = useState(5);
+  const [reviewMode, setReviewMode] = useState<"auto" | "manual">("auto");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const accent = KINDS.find((k) => k.kind === kind)!.accent;
+  const subtotal = reward * places;
+  const fee = Math.round(subtotal * FEE_RATE * 100) / 100;
+
+  const contentOk =
+    title.trim().length >= 4 &&
+    (kind === "survey"
+      ? questions.length > 0 && questions.every((q) => q.text.trim() && (q.type !== "single" || q.options.filter((o) => o.trim()).length >= 2))
+      : kind === "external"
+        ? /^https:\/\/\S+\.\S+/.test(externalUrl.trim())
+        : brief.trim().length >= 20);
+
+  async function publish() {
+    setBusy(true);
+    setErr("");
+    try {
+      const { study } = await api<{ study: StudyPrivate }>("/api/studies", {
+        body: { kind, title, org, summary, reward, places, minutes, questions, externalUrl, brief, deliverable, criteria, reviewMode, tag: KINDS.find((k) => k.kind === kind)!.examples.split(" · ")[0] },
+      });
+      // DEMO: funding is simulated until the Fiber funding invoice is wired in.
+      await api(`/api/studies/${study.id}/publish`, { method: "POST" });
+      router.push(`/studio/${study.id}?created=1`);
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  const updateQ = (i: number, q: Question) => setQuestions((qs) => qs.map((x, j) => (j === i ? q : x)));
+
+  return (
+    <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-4 sm:px-6 lg:px-10 lg:pt-6">
+      <AppHeader />
+
+      <div className="mt-8 lg:mt-12 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-14">
+        {/* step rail: each finished step is a woven band */}
+        <aside className="mb-8 lg:mb-0">
+          <ol className="flex gap-2 lg:sticky lg:top-8 lg:flex-col lg:gap-1">
+            {STEPS.map((s, i) => (
+              <li key={s} className="flex-1 lg:flex-none">
+                <button
+                  disabled={i > step || (i > 1 && !contentOk)}
+                  onClick={() => setStep(i)}
+                  className="group flex w-full flex-col gap-2 rounded-2xl p-2 text-left transition disabled:cursor-not-allowed lg:flex-row lg:items-center lg:gap-4 lg:p-3 lg:hover:bg-cream/5"
+                >
+                  <span
+                    className="h-1.5 w-full rounded-full transition-all duration-500 lg:h-10 lg:w-2"
+                    style={{
+                      background:
+                        i < step
+                          ? `repeating-linear-gradient(0deg, ${accent} 0 6px, rgba(5,5,6,.6) 6px 8px)`
+                          : i === step
+                            ? accent
+                            : "rgba(244,234,213,0.12)",
+                      boxShadow: i === step ? `0 0 18px ${accent}` : "none",
+                    }}
+                  />
+                  <span className={`hidden text-sm font-semibold lg:block ${i === step ? "text-cream" : "text-cream-dim"}`}>
+                    <span className="mr-2 font-mono text-xs opacity-60">0{i + 1}</span>
+                    {s}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </aside>
+
+        <section key={step} className="rise min-w-0">
+          {step === 0 && (
+            <>
+              <h1 className="font-display text-4xl font-extrabold tracking-tight [font-stretch:85%] sm:text-5xl">What kind of project?</h1>
+              <p className="mt-2 text-cream/65">Every project gets its own ID and link, and is paid out over Fiber.</p>
+              <div className="mt-8 grid gap-4 md:grid-cols-3">
+                {KINDS.map((k) => {
+                  const on = kind === k.kind;
+                  return (
+                    <button
+                      key={k.kind}
+                      onClick={() => {
+                        setKind(k.kind);
+                        setReviewMode(k.kind === "job" ? "manual" : "auto");
+                        setStep(1);
+                      }}
+                      className="panel woven flex flex-col rounded-[26px] p-6 text-left transition hover:-translate-y-1"
+                      style={{ borderColor: on ? k.accent : undefined }}
+                    >
+                      <KindArt kind={k.kind} className="h-20 w-28" />
+                      <span className="mt-5 font-display text-xl font-extrabold">{k.title}</span>
+                      <span className="mt-2 text-sm text-cream/65">{k.line}</span>
+                      <span className="mt-4 font-mono text-[10px] uppercase tracking-wider" style={{ color: k.accent }}>
+                        {k.examples}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {step === 1 && (
+            <div className="max-w-3xl">
+              <p className="font-mono text-[11px] uppercase tracking-[0.3em]" style={{ color: accent }}>
+                {KINDS.find((k) => k.kind === kind)!.title}
+              </p>
+              <h1 className="mt-2 font-display text-4xl font-extrabold tracking-tight [font-stretch:85%] sm:text-5xl">
+                {kind === "job" ? "Describe the task" : "Describe your study"}
+              </h1>
+              <div className="mt-8 grid gap-4 sm:grid-cols-2">
+                <label className="sm:col-span-2">
+                  <span className="mb-2 block text-sm text-cream-dim">Title workers will see</span>
+                  <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "job" ? "Test our sign-up flow and report one bug" : "How do people pay for streaming?"} />
+                </label>
+                <label>
+                  <span className="mb-2 block text-sm text-cream-dim">Your name or organisation</span>
+                  <input className={field} value={org} onChange={(e) => setOrg(e.target.value)} placeholder="University of …" />
+                </label>
+                <label>
+                  <span className="mb-2 block text-sm text-cream-dim">One-line summary</span>
+                  <input className={field} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="What it's about, in a sentence" />
+                </label>
+              </div>
+
+              {kind === "survey" && (
+                <div className="mt-10">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="font-display text-2xl font-bold">Questions</h2>
+                    <button
+                      onClick={() => setQuestions((q) => (q.some((x) => x.type === "single" && x.gold) ? q : [...q, { ...ATTENTION, id: `q${q.length + 1}` }]))}
+                      className="rounded-full border border-gold/40 px-4 py-2 text-sm font-semibold text-gold"
+                    >
+                      + Attention check
+                    </button>
+                  </div>
+                  <ol className="mt-4 space-y-3">
+                    {questions.map((q, i) => (
+                      <li key={i} className="panel rounded-[22px] p-4 sm:p-5">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="font-mono text-xs text-cream-dim">
+                            Q{i + 1} · {q.type === "single" ? (q.gold ? "Attention check" : "Choice") : q.type === "scale" ? "Scale 1–5" : "Written"}
+                          </span>
+                          <button onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} className="text-sm text-cream-dim hover:text-madder" aria-label="Remove question">
+                            Remove
+                          </button>
+                        </div>
+                        <input className={`${field} mt-3`} value={q.text} onChange={(e) => updateQ(i, { ...q, text: e.target.value })} placeholder="Question text" />
+                        {q.type === "single" && (
+                          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                            {q.options.map((o, k) => (
+                              <div key={k} className="flex items-center gap-2">
+                                <input
+                                  className={`${field} py-2.5`}
+                                  value={o}
+                                  onChange={(e) => updateQ(i, { ...q, options: q.options.map((x, j) => (j === k ? e.target.value : x)) })}
+                                  placeholder={`Option ${k + 1}`}
+                                />
+                                {q.gold !== undefined && (
+                                  <button
+                                    onClick={() => updateQ(i, { ...q, gold: o })}
+                                    title="Correct answer"
+                                    className={`h-9 w-9 shrink-0 rounded-full border text-sm ${q.gold === o ? "border-kente bg-kente text-ink" : "border-cream/20"}`}
+                                  >
+                                    ✓
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                            <button onClick={() => updateQ(i, { ...q, options: [...q.options, ""] })} className="rounded-2xl border border-dashed border-cream/20 py-2.5 text-sm text-cream-dim">
+                              + Option
+                            </button>
+                          </div>
+                        )}
+                        {q.type === "scale" && (
+                          <div className="mt-3 grid grid-cols-2 gap-2">
+                            <input className={`${field} py-2.5`} value={q.min} onChange={(e) => updateQ(i, { ...q, min: e.target.value })} placeholder="1 means…" />
+                            <input className={`${field} py-2.5`} value={q.max} onChange={(e) => updateQ(i, { ...q, max: e.target.value })} placeholder="5 means…" />
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {(
+                      [
+                        ["Choice", { id: "", type: "single", text: "", options: ["", ""] }],
+                        ["Scale 1–5", { id: "", type: "scale", text: "", min: "", max: "" }],
+                        ["Written", { id: "", type: "text", text: "" }],
+                      ] as [string, Question][]
+                    ).map(([label, q]) => (
+                      <button key={label} onClick={() => setQuestions((qs) => [...qs, { ...q, id: `q${qs.length + 1}` }])} className="rounded-full bg-cream/8 px-4 py-2 text-sm font-semibold hover:bg-cream/12">
+                        + {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {kind === "external" && (
+                <div className="mt-10 space-y-5">
+                  <label className="block">
+                    <span className="mb-2 block text-sm text-cream-dim">Survey link (Google Forms, Typeform, Qualtrics, SurveyMonkey…)</span>
+                    <input className={field} value={externalUrl} onChange={(e) => setExternalUrl(e.target.value)} placeholder="https://forms.gle/…" />
+                  </label>
+                  <div className="panel rounded-[22px] p-5 text-sm leading-relaxed text-cream/80">
+                    <p className="font-display text-base font-bold text-cream">How it works</p>
+                    <ol className="mt-3 space-y-2">
+                      <li>
+                        1. Each worker opens your link with their GigEarn ID added, e.g.{" "}
+                        <code className="break-all rounded bg-cream/8 px-1.5 py-0.5 font-mono text-xs text-sky">
+                          {(externalUrl.trim() || "https://forms.gle/…") + (externalUrl.includes("?") ? "&" : "?")}gigearn_id=W-4F2Q9
+                        </code>
+                        , so you can match responses.
+                      </li>
+                      <li>2. After you publish, you get a <b>completion code</b>. Put it on your survey&apos;s last page.</li>
+                      <li>3. The worker enters the code on GigEarn. If it matches and they spent a real amount of time, they&apos;re paid instantly.</li>
+                    </ol>
+                  </div>
+                </div>
+              )}
+
+              {kind === "job" && (
+                <div className="mt-10 space-y-5">
+                  <label className="block">
+                    <span className="mb-2 block text-sm text-cream-dim">Instructions (steps, links, anything the worker needs)</span>
+                    <textarea className={`${field} min-h-40 resize-y`} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={"1. Open https://…\n2. Create an account\n3. …"} />
+                  </label>
+                  <div>
+                    <span className="mb-2 block text-sm text-cream-dim">What should the worker submit as proof?</span>
+                    <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+                      {(["text", "link"] as const).map((d) => (
+                        <button
+                          key={d}
+                          onClick={() => setDeliverable(d)}
+                          className="rounded-2xl border px-4 py-3 font-semibold transition"
+                          style={{ borderColor: deliverable === d ? accent : "rgba(244,234,213,.12)", background: deliverable === d ? `${accent}1a` : "transparent" }}
+                        >
+                          {d === "text" ? "Written answer" : "A link"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="block">
+                    <span className="mb-2 block text-sm text-cream-dim">What makes a submission acceptable? (shown to workers)</span>
+                    <textarea className={`${field} min-h-24 resize-y`} value={criteria} onChange={(e) => setCriteria(e.target.value)} placeholder="Mentions a specific screen and a concrete problem." />
+                  </label>
+                </div>
+              )}
+
+              <Nav back={() => setStep(0)} next={() => setStep(2)} ok={contentOk} accent={accent} />
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="max-w-3xl">
+              <h1 className="font-display text-4xl font-extrabold tracking-tight [font-stretch:85%] sm:text-5xl">People & pay</h1>
+              <div className="mt-8 grid gap-4 sm:grid-cols-3">
+                <Num label="Reward per person" suffix="CKB" value={reward} set={setReward} min={1} max={500} />
+                <Num label="Places" suffix="people" value={places} set={setPlaces} min={1} max={5000} />
+                <Num label="Estimated time" suffix="min" value={minutes} set={setMinutes} min={1} max={240} />
+              </div>
+              <p className="mt-3 text-sm text-cream-dim">
+                ≈ {((reward / Math.max(1, minutes)) * 60).toFixed(0)} CKB per hour for workers. Fair pay gets you faster, better answers.
+              </p>
+              {kind !== "job" && (
+                <div className="mt-8">
+                  <span className="mb-2 block text-sm text-cream-dim">When a submission passes every check…</span>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(
+                      [
+                        ["auto", "Pay instantly", "Flagged ones still come to you"],
+                        ["manual", "I review each one", "Workers are paid when you approve"],
+                      ] as const
+                    ).map(([m, h, d]) => (
+                      <button
+                        key={m}
+                        onClick={() => setReviewMode(m)}
+                        className="rounded-2xl border p-4 text-left transition"
+                        style={{ borderColor: reviewMode === m ? accent : "rgba(244,234,213,.12)", background: reviewMode === m ? `${accent}14` : "transparent" }}
+                      >
+                        <span className="block font-semibold">{h}</span>
+                        <span className="text-sm text-cream-dim">{d}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <Nav back={() => setStep(1)} next={() => setStep(3)} ok={reward > 0 && places > 0 && minutes > 0} accent={accent} />
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+              <div>
+                <h1 className="font-display text-4xl font-extrabold tracking-tight [font-stretch:85%] sm:text-5xl">Review & fund</h1>
+                <div className="panel woven mt-8 rounded-[26px] p-6">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.22em]" style={{ color: accent }}>
+                    {KINDS.find((k) => k.kind === kind)!.title}
+                  </p>
+                  <h2 className="mt-1 font-display text-2xl font-bold">{title}</h2>
+                  <p className="mt-1 text-cream-dim">{org || "Independent researcher"}</p>
+                  <dl className="mt-5 grid grid-cols-3 gap-3 text-sm">
+                    <Stat k="Reward" v={`${reward} CKB`} />
+                    <Stat k="Places" v={String(places)} />
+                    <Stat k="Time" v={`~${minutes} min`} />
+                  </dl>
+                  <p className="mt-5 text-sm text-cream/70">
+                    {kind === "survey" && `${questions.length} questions${questions.some((q) => q.type === "single" && q.gold) ? ", including an attention check" : ""}.`}
+                    {kind === "external" && "Workers open your link and return with your completion code."}
+                    {kind === "job" && `Workers submit ${deliverable === "link" ? "a link" : "a written answer"}; you approve each one.`}
+                  </p>
+                </div>
+              </div>
+              <div className="panel woven h-fit rounded-[26px] p-6 lg:mt-[4.5rem]">
+                <p className="font-display text-lg font-bold">Budget</p>
+                <dl className="mt-4 space-y-2 text-sm">
+                  <Row k={`${places} × ${reward} CKB`} v={subtotal} />
+                  <Row k={`Platform fee (${FEE_RATE * 100}%)`} v={fee} />
+                  <div className="stitch my-3 h-px" />
+                  <Row k="Total" v={subtotal + fee} strong />
+                </dl>
+                <p className="mt-4 text-xs leading-relaxed text-cream-dim">
+                  You pay once over Fiber. Workers are paid from this budget only for submissions that pass. Anything unused comes back to you.
+                </p>
+                {err && <p className="mt-3 text-sm text-madder">{err}</p>}
+                <button
+                  disabled={busy}
+                  onClick={publish}
+                  className="mt-5 w-full rounded-full py-4 font-display text-lg font-extrabold text-ink disabled:opacity-50"
+                  style={{ background: accent, boxShadow: `0 0 40px -10px ${accent}` }}
+                >
+                  {busy ? "Publishing…" : "Fund & publish"}
+                </button>
+                <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-widest text-gold">Demo · funding simulated</p>
+                <button onClick={() => setStep(2)} className="mt-3 w-full text-sm text-cream-dim">
+                  ← Back
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function Nav({ back, next, ok, accent }: { back: () => void; next: () => void; ok: boolean; accent: string }) {
+  return (
+    <div className="mt-10 flex gap-3">
+      <button onClick={back} className="rounded-full border border-cream/20 px-6 py-3.5 font-semibold">
+        Back
+      </button>
+      <button disabled={!ok} onClick={next} className="rounded-full px-8 py-3.5 font-bold text-ink transition disabled:opacity-30" style={{ background: accent }}>
+        Continue
+      </button>
+    </div>
+  );
+}
+
+function Num({ label, suffix, value, set, min, max }: { label: string; suffix: string; value: number; set: (n: number) => void; min: number; max: number }) {
+  return (
+    <label className="panel block rounded-[22px] p-4">
+      <span className="text-sm text-cream-dim">{label}</span>
+      <div className="mt-2 flex items-baseline gap-2">
+        <input
+          type="number"
+          min={min}
+          max={max}
+          value={value}
+          onChange={(e) => set(Math.max(min, Math.min(max, Number(e.target.value) || min)))}
+          className="w-full bg-transparent font-display text-4xl font-extrabold tabular outline-none"
+        />
+        <span className="text-sm text-cream-dim">{suffix}</span>
+      </div>
+    </label>
+  );
+}
+
+const Stat = ({ k, v }: { k: string; v: string }) => (
+  <div className="rounded-2xl bg-cream/5 p-3">
+    <dt className="text-xs text-cream-dim">{k}</dt>
+    <dd className="mt-1 font-display text-lg font-bold">{v}</dd>
+  </div>
+);
+
+const Row = ({ k, v, strong }: { k: string; v: number; strong?: boolean }) => (
+  <div className={`flex justify-between ${strong ? "font-display text-xl font-extrabold text-cream" : "text-cream/75"}`}>
+    <dt>{k}</dt>
+    <dd className="tabular">{Number.isInteger(v) ? v : v.toFixed(2)} CKB</dd>
+  </div>
+);

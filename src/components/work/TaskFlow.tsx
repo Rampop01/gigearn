@@ -1,0 +1,487 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import PayoutMoment from "@/components/work/PayoutMoment";
+import Cloth from "@/components/loom/Cloth";
+import { FOOTER_DYES } from "@/lib/weave";
+import { Logo } from "@/components/brand/Logo";
+import { api, fmtCkb, myUid } from "@/lib/client";
+import { KIND_LABEL, type Question, type Study, type Submission } from "@/lib/types";
+
+type Answers = Record<string, string | number>;
+
+/** Worker view of one project: survey, external survey (completion code) or task. */
+export default function TaskFlow() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const [study, setStudy] = useState<Study | null>(null);
+  const [sub, setSub] = useState<Submission | null>(null);
+  const [err, setErr] = useState("");
+  const [running, setRunning] = useState<null | (() => Promise<Submission>)>(null);
+
+  useEffect(() => {
+    api<{ study: Study; submission: Submission | null }>(`/api/studies/${id}`)
+      .then((r) => {
+        setStudy(r.study);
+        setSub(r.submission);
+      })
+      .catch((e: Error) => setErr(e.message));
+  }, [id]);
+
+  const start = useCallback(async () => {
+    const r = await api<{ submission: Submission }>(`/api/studies/${id}/start`, { method: "POST" });
+    setSub(r.submission);
+    return r.submission;
+  }, [id]);
+
+  const submit = useCallback(
+    (body: { answers?: Answers; code?: string; proof?: string }) => {
+      setRunning(() => async () => (await api<{ submission: Submission }>(`/api/studies/${id}/submit`, { body })).submission);
+    },
+    [id],
+  );
+
+  if (err)
+    return (
+      <main className="mx-auto max-w-lg flex-1 px-4 py-20 text-center">
+        <p className="font-display text-2xl font-bold">{err}</p>
+        <Link href="/work" className="mt-4 inline-block text-gold">
+          Back to projects
+        </Link>
+      </main>
+    );
+  if (!study) return <main className="flex-1" />;
+
+  const finished = sub && sub.status !== "started";
+
+  return (
+    <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-8 pt-4 sm:max-w-2xl sm:px-6 lg:grid lg:max-w-7xl lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:gap-14 lg:px-10 lg:pt-6">
+      <StudyAside study={study} />
+
+      <div className="flex min-h-[calc(100svh-2rem)] flex-col lg:mx-auto lg:w-full lg:max-w-2xl">
+        <header className="flex items-center gap-3">
+          <button onClick={() => router.push("/work")} className="flex h-10 w-10 items-center justify-center rounded-full bg-cream/8 text-lg" aria-label="Back to projects">
+            ✕
+          </button>
+          <span className="flex-1 truncate font-mono text-xs text-cream-dim lg:hidden">
+            {study.id} · {KIND_LABEL[study.kind]}
+          </span>
+          <span className="ml-auto rounded-full px-3 py-1.5 font-display text-sm font-extrabold" style={{ background: `${study.dye}22`, color: study.dye }}>
+            {fmtCkb(study.reward)} CKB
+          </span>
+        </header>
+
+        {finished ? (
+          <Result study={study} sub={sub} />
+        ) : study.kind === "survey" ? (
+          <Survey study={study} onStart={start} onSubmit={(answers) => submit({ answers })} />
+        ) : study.kind === "external" ? (
+          <External study={study} sub={sub} onStart={start} onSubmit={(code) => submit({ code })} />
+        ) : (
+          <Job study={study} sub={sub} onStart={start} onSubmit={(proof) => submit({ proof })} />
+        )}
+      </div>
+
+      {running && (
+        <PayoutMoment
+          dye={study.dye}
+          reward={study.reward}
+          run={running}
+          onDone={(payoutId) => {
+            if (payoutId) sessionStorage.setItem("gigearn.justWoven", payoutId);
+            router.push("/work");
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+function StudyAside({ study }: { study: Study }) {
+  return (
+    <aside className="hidden lg:block">
+      <div className="sticky top-6 space-y-5">
+        <Link href="/work">
+          <Logo />
+        </Link>
+        <div className="panel overflow-hidden rounded-[28px]">
+          <Cloth payouts={FOOTER_DYES.map((dye, i) => ({ id: `s${i}`, amount: 6, dye }))} height={110} />
+          <div className="p-6">
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[10px] uppercase tracking-[0.22em]" style={{ color: study.dye }}>
+                {KIND_LABEL[study.kind]} · {study.org}
+              </p>
+              <span className="rounded-md bg-cream/8 px-2 py-0.5 font-mono text-[11px]">{study.id}</span>
+            </div>
+            <h2 className="mt-2 font-display text-2xl font-extrabold leading-tight">{study.title}</h2>
+            {study.summary && <p className="mt-2 text-sm text-cream/70">{study.summary}</p>}
+            <div className="mt-5 flex items-end justify-between">
+              <div>
+                <span className="font-display text-5xl font-extrabold tabular" style={{ color: study.dye }}>
+                  {fmtCkb(study.reward)}
+                </span>
+                <span className="ml-1.5 font-semibold text-cream-dim">CKB</span>
+              </div>
+              <span className="text-sm text-cream-dim">
+                ~{study.minutes} min · {study.places - study.filled} left
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="panel woven rounded-[28px] p-6 text-sm">
+          <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-cream-dim">How you get paid</p>
+          <p className="mt-3 leading-relaxed text-cream/80">
+            {study.kind === "survey" && "Answer honestly. Speed, attention checks and the effort in written answers are checked automatically."}
+            {study.kind === "external" && "Open the survey, finish it, then paste the completion code shown on its last page."}
+            {study.kind === "job" && "Do the task and submit your proof. The requester reviews it."}{" "}
+            {study.reviewMode === "auto" ? "Pass, and you're paid in seconds." : "You're paid the moment it's approved."}
+          </p>
+          <p className="mt-3 text-xs text-cream-dim">If a submission is held or rejected, you always see why.</p>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function Intro({ study, children }: { study: Study; children: React.ReactNode }) {
+  return (
+    <section className="rise mt-10 flex-1 lg:mt-[8vh]">
+      <p className="font-mono text-[11px] uppercase tracking-[0.3em]" style={{ color: study.dye }}>
+        {KIND_LABEL[study.kind]} · {study.org}
+      </p>
+      <h1 className="mt-3 font-display text-[2.1rem] font-extrabold leading-[1.02] tracking-tight [font-stretch:88%] lg:text-5xl">{study.title}</h1>
+      {study.summary && <p className="mt-3 text-lg text-cream/70">{study.summary}</p>}
+      {children}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ survey */
+
+function Survey({ study, onStart, onSubmit }: { study: Study; onStart: () => Promise<Submission>; onSubmit: (a: Answers) => void }) {
+  const qs = study.questions ?? [];
+  const [i, setI] = useState(-1);
+  const [answers, setAnswers] = useState<Answers>({});
+  const [busy, setBusy] = useState(false);
+
+  if (i < 0)
+    return (
+      <>
+        <Intro study={study}>
+          <p className="mt-6 text-cream-dim">
+            {qs.length} questions · about {study.minutes} minutes
+          </p>
+        </Intro>
+        <Bottom>
+          <Primary
+            dye={study.dye}
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onStart();
+                setI(0);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Start · earn {fmtCkb(study.reward)} CKB
+          </Primary>
+        </Bottom>
+      </>
+    );
+
+  const q = qs[i];
+  const last = i === qs.length - 1;
+  const value = answers[q.id];
+  const ok = value !== undefined && (q.type !== "text" || String(value).trim().split(/\s+/).length >= 3);
+
+  return (
+    <>
+      <div className="mt-6 flex items-center gap-1.5">
+        {qs.map((qq, k) => (
+          <span
+            key={qq.id}
+            className="h-1.5 flex-1 rounded-full transition-all duration-500"
+            style={{ background: k < i || (k === i && ok) ? study.dye : "rgba(244,234,213,0.12)", boxShadow: k < i ? `0 0 12px ${study.dye}` : "none" }}
+          />
+        ))}
+      </div>
+      <section key={q.id} className="rise mt-10 flex-1 lg:mt-[8vh]">
+        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-cream-dim">
+          Question {i + 1} of {qs.length}
+        </p>
+        <h1 className="mt-3 font-display text-[1.9rem] font-extrabold leading-[1.05] tracking-tight [font-stretch:90%] lg:text-5xl">{q.text}</h1>
+        <div className="mt-8">
+          <QuestionInput q={q} value={value} dye={study.dye} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
+        </div>
+      </section>
+      <Bottom>
+        {i > 0 && (
+          <button onClick={() => setI(i - 1)} className="rounded-full border border-cream/20 px-5 py-4 font-semibold">
+            Back
+          </button>
+        )}
+        <Primary dye={study.dye} disabled={!ok} onClick={() => (last ? onSubmit(answers) : setI(i + 1))}>
+          {last ? "Submit & get paid" : "Next"}
+        </Primary>
+      </Bottom>
+    </>
+  );
+}
+
+/* --------------------------------------------------------- external survey */
+
+function External({ study, sub, onStart, onSubmit }: { study: Study; sub: Submission | null; onStart: () => Promise<Submission>; onSubmit: (code: string) => void }) {
+  const [opened, setOpened] = useState(!!sub);
+  const [code, setCode] = useState("");
+  const participant = `W-${myUid().slice(2, 8).toUpperCase()}`;
+  const link = study.externalUrl ? `${study.externalUrl}${study.externalUrl.includes("?") ? "&" : "?"}gigearn_id=${participant}` : "#";
+
+  return (
+    <>
+      <Intro study={study}>
+        <ol className="mt-8 space-y-4">
+          <Step n={1} done={opened} dye={study.dye} title="Open the survey" text="It opens in a new tab. Your GigEarn ID is passed along so the researcher can match your answers." />
+          <Step n={2} done={false} dye={study.dye} title="Finish it" text={`About ${study.minutes} minutes. Take your time: rushing is flagged.`} />
+          <Step n={3} done={false} dye={study.dye} title="Paste the completion code" text="It's shown on the survey's last page." />
+        </ol>
+        {opened && (
+          <label className="rise mt-8 block">
+            <span className="mb-2 block text-sm text-cream-dim">Completion code</span>
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              placeholder="XXXX-XXXX"
+              autoCapitalize="characters"
+              className="w-full rounded-2xl border border-cream/15 bg-night/70 px-5 py-4 text-center font-mono text-2xl tracking-[0.3em] outline-none focus:border-sky/60"
+            />
+          </label>
+        )}
+      </Intro>
+      <Bottom>
+        {!opened ? (
+          <Primary
+            dye={study.dye}
+            onClick={async () => {
+              window.open(link, "_blank", "noopener");
+              await onStart();
+              setOpened(true);
+            }}
+          >
+            Open survey ↗
+          </Primary>
+        ) : (
+          <>
+            <a href={link} target="_blank" rel="noopener noreferrer" className="rounded-full border border-cream/20 px-5 py-4 font-semibold">
+              Reopen ↗
+            </a>
+            <Primary dye={study.dye} disabled={code.replace(/[\s-]/g, "").length < 6} onClick={() => onSubmit(code)}>
+              Submit code & get paid
+            </Primary>
+          </>
+        )}
+      </Bottom>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------------------- job */
+
+function Job({ study, sub, onStart, onSubmit }: { study: Study; sub: Submission | null; onStart: () => Promise<Submission>; onSubmit: (proof: string) => void }) {
+  const [started, setStarted] = useState(!!sub);
+  const [proof, setProof] = useState("");
+  const ok = study.deliverable === "link" ? /^https?:\/\/\S+\.\S+/.test(proof.trim()) : proof.trim().length >= 20;
+  return (
+    <>
+      <Intro study={study}>
+        <div className="panel mt-8 rounded-[24px] p-5">
+          <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-cream-dim">Instructions</p>
+          <p className="mt-3 whitespace-pre-wrap leading-relaxed">{study.brief}</p>
+          {study.criteria && (
+            <>
+              <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.25em] text-cream-dim">Accepted when</p>
+              <p className="mt-2 text-cream/80">{study.criteria}</p>
+            </>
+          )}
+        </div>
+        {started && (
+          <label className="rise mt-6 block">
+            <span className="mb-2 block text-sm text-cream-dim">{study.deliverable === "link" ? "Link to your work" : "Your submission"}</span>
+            {study.deliverable === "link" ? (
+              <input value={proof} onChange={(e) => setProof(e.target.value)} placeholder="https://…" className="w-full rounded-2xl border border-cream/15 bg-night/70 px-5 py-4 text-lg outline-none focus:border-cream/40" />
+            ) : (
+              <textarea value={proof} onChange={(e) => setProof(e.target.value)} rows={6} placeholder="Describe what you did and what you found…" className="w-full resize-none rounded-2xl border border-cream/15 bg-night/70 p-5 text-lg leading-relaxed outline-none focus:border-cream/40" />
+            )}
+          </label>
+        )}
+      </Intro>
+      <Bottom>
+        {!started ? (
+          <Primary
+            dye={study.dye}
+            onClick={async () => {
+              await onStart();
+              setStarted(true);
+            }}
+          >
+            Start task · {fmtCkb(study.reward)} CKB
+          </Primary>
+        ) : (
+          <Primary dye={study.dye} disabled={!ok} onClick={() => onSubmit(proof)}>
+            Submit for review
+          </Primary>
+        )}
+      </Bottom>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------ result / done */
+
+function Result({ study, sub }: { study: Study; sub: Submission }) {
+  const tone = sub.status === "approved" ? "#22a565" : sub.status === "review" ? "#f5b700" : "#e0492f";
+  const title = sub.status === "approved" ? "Paid." : sub.status === "review" ? "Waiting for review." : "Not approved.";
+  return (
+    <section className="rise mt-10 flex-1 lg:mt-[8vh]">
+      <p className="font-mono text-[11px] uppercase tracking-[0.3em]" style={{ color: tone }}>
+        You already did this one
+      </p>
+      <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight [font-stretch:85%]">{title}</h1>
+      {sub.reason && <p className="mt-4 text-lg text-cream/75">{sub.reason}</p>}
+      {sub.payout && (
+        <p className="mt-6 inline-flex items-baseline gap-2 rounded-full bg-kente/10 px-5 py-2.5">
+          <span className="font-display text-2xl font-extrabold text-kente">+{fmtCkb(sub.payout.amount)} CKB</span>
+          <span className="font-mono text-sm text-cream-dim">paid in {sub.payout.seconds?.toFixed(2)}s</span>
+        </p>
+      )}
+      <div className="mt-6 flex flex-wrap gap-2">
+        {sub.checks.map((c) => (
+          <span key={c.key} className="rounded-full px-3 py-1 text-xs" style={{ background: `${c.status === "pass" ? "#22a565" : c.status === "flag" ? "#f5b700" : "#e0492f"}1a`, color: c.status === "pass" ? "#22a565" : c.status === "flag" ? "#f5b700" : "#e0492f" }}>
+            {c.label} · {c.detail}
+          </span>
+        ))}
+      </div>
+      <Link href="/work" className="mt-10 inline-block rounded-full bg-cream px-6 py-3.5 font-bold text-ink">
+        Find more projects
+      </Link>
+      <span className="sr-only">{study.id}</span>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- pieces */
+
+function Bottom({ children }: { children: React.ReactNode }) {
+  return <div className="sticky bottom-4 mt-8 flex gap-3">{children}</div>;
+}
+
+function Primary({ dye, disabled, onClick, children }: { dye: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      disabled={disabled}
+      onClick={onClick}
+      className="flex-1 rounded-full py-4 font-display text-lg font-extrabold text-ink transition disabled:opacity-30"
+      style={{ background: dye, boxShadow: disabled ? "none" : `0 0 40px -6px ${dye}` }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Step({ n, done, dye, title, text }: { n: number; done: boolean; dye: string; title: string; text: string }) {
+  return (
+    <li className="flex gap-4">
+      <span
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 font-display font-bold transition"
+        style={{ borderColor: dye, background: done ? dye : "transparent", color: done ? "#050506" : dye }}
+      >
+        {done ? "✓" : n}
+      </span>
+      <span>
+        <span className="block font-display text-lg font-bold">{title}</span>
+        <span className="text-cream/65">{text}</span>
+      </span>
+    </li>
+  );
+}
+
+function QuestionInput({ q, value, dye, onChange }: { q: Question; value: string | number | undefined; dye: string; onChange: (v: string | number) => void }) {
+  if (q.type === "single") {
+    return (
+      <div className="space-y-2.5">
+        {q.options.map((o) => {
+          const on = value === o;
+          return (
+            <button
+              key={o}
+              onClick={() => onChange(o)}
+              className="relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border px-5 py-4 text-left text-lg transition active:scale-[0.98]"
+              style={{ borderColor: on ? dye : "rgba(244,234,213,0.12)", background: on ? `${dye}1f` : "rgba(22,22,27,0.55)" }}
+            >
+              <span className="absolute bottom-0 left-0 h-[3px] transition-all duration-500 ease-out" style={{ width: on ? "100%" : "0%", background: dye, boxShadow: `0 0 14px ${dye}` }} />
+              <span
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition"
+                style={{ borderColor: on ? dye : "rgba(244,234,213,0.3)", background: on ? dye : "transparent" }}
+              >
+                {on && <span className="h-2 w-2 rounded-full bg-ink" />}
+              </span>
+              {o}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  if (q.type === "scale") {
+    const v = typeof value === "number" ? value : 0;
+    return (
+      <div>
+        <div className="flex justify-between gap-2">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              key={n}
+              onClick={() => onChange(n)}
+              className="flex aspect-square max-h-24 flex-1 items-center justify-center rounded-2xl border font-display text-2xl font-extrabold transition active:scale-95"
+              style={{
+                borderColor: n <= v ? dye : "rgba(244,234,213,0.12)",
+                background: n <= v ? `${dye}${n === v ? "" : "33"}` : "rgba(22,22,27,0.55)",
+                color: n === v ? "#050506" : undefined,
+                transform: n === v ? "translateY(-4px)" : undefined,
+              }}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex justify-between text-sm text-cream-dim">
+          <span>{q.min}</span>
+          <span>{q.max}</span>
+        </div>
+      </div>
+    );
+  }
+  const text = typeof value === "string" ? value : "";
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const strength = Math.min(1, words / 25);
+  return (
+    <div>
+      <textarea
+        value={text}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={q.placeholder ?? "Type your answer…"}
+        rows={5}
+        className="w-full resize-none rounded-2xl border border-cream/12 bg-dusk/60 p-5 text-lg leading-relaxed outline-none placeholder:text-cream/30 focus:border-cream/35"
+      />
+      <div className="mt-3 flex items-center gap-3 text-xs text-cream-dim">
+        <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-cream/8">
+          <div className="absolute inset-y-0 left-0 rounded-full transition-all duration-500" style={{ width: `${Math.max(4, strength * 100)}%`, background: dye, boxShadow: `0 0 12px ${dye}` }} />
+        </div>
+        <span>{words < 8 ? "Add a little more detail" : words < 20 ? "Good, specific answers pass faster" : "Great detail"}</span>
+      </div>
+    </div>
+  );
+}
