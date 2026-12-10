@@ -29,6 +29,7 @@ function toStudy(r: Row): StudyPrivate {
     reviewMode: r.review_mode as Study["reviewMode"],
     status: r.status as Study["status"],
     funded: !!r.funded,
+    fundTx: (r.fund_tx as string) ?? undefined,
     createdAt: r.created_at as number,
     filled: (r.filled as number) ?? 0,
     approved: (r.approved as number) ?? 0,
@@ -37,9 +38,10 @@ function toStudy(r: Row): StudyPrivate {
 
 /** Strip owner-only fields and gold answers before sending a study to workers. */
 export function publicStudy(s: StudyPrivate): Study {
-  const { completionCode, owner, ...rest } = s;
+  const { completionCode, owner, fundTx, ...rest } = s;
   void completionCode;
   void owner;
+  void fundTx;
   return {
     ...rest,
     questions: rest.questions?.map((q) => (q.type === "single" ? { ...q, gold: undefined } : q)),
@@ -115,17 +117,10 @@ export function createStudy(owner: string, s: NewStudy): StudyPrivate {
   return getStudy(id)!;
 }
 
-/** Mark a draft as funded and live. DEMO: funding is not yet a real Fiber invoice. */
-export function publishStudy(owner: string, id: string) {
-  const s = getStudy(id);
-  if (!s || s.owner !== owner) throw new Error("Not found");
-  db().prepare("UPDATE studies SET status = 'live', funded = 1 WHERE id = ?").run(s.id);
-  return getStudy(s.id)!;
-}
-
 export function setStudyStatus(owner: string, id: string, status: "live" | "closed") {
   const s = getStudy(id);
   if (!s || s.owner !== owner) throw new Error("Not found");
+  if (status === "live" && !s.funded) throw new Error("Fund the project to publish it");
   db().prepare("UPDATE studies SET status = ? WHERE id = ?").run(status, s.id);
 }
 
@@ -165,17 +160,16 @@ function approvedCount(worker: string) {
   return (db().prepare("SELECT COUNT(*) AS n FROM payouts WHERE worker = ?").get(worker) as { n: number }).n;
 }
 
-/** Create the payout for an approved submission. DEMO: simulated until the Fiber hub pays for real. */
+/** Queue the payout for an approved submission. payQueued() (payouts.ts) sends it over Fiber. */
 function payout(sub: Submission, study: StudyPrivate): Payout {
   const existing = db().prepare("SELECT * FROM payouts WHERE submission_id = ?").get(sub.id) as Row | undefined;
   if (existing) return toPayout(existing);
   const id = newId("pay");
-  const seconds = Math.round((0.6 + Math.random() * 0.5) * 100) / 100;
   db()
     .prepare(
-      "INSERT INTO payouts (id, submission_id, worker, study_id, amount, status, payment_hash, seconds, simulated, created_at) VALUES (?, ?, ?, ?, ?, 'succeeded', NULL, ?, 1, ?)",
+      "INSERT INTO payouts (id, submission_id, worker, study_id, amount, status, simulated, created_at) VALUES (?, ?, ?, ?, ?, 'queued', 0, ?)",
     )
-    .run(id, sub.id, sub.worker, study.id, study.reward, seconds, Date.now());
+    .run(id, sub.id, sub.worker, study.id, study.reward, Date.now());
   return toPayout(db().prepare("SELECT * FROM payouts WHERE id = ?").get(id) as Row);
 }
 
@@ -191,6 +185,7 @@ function toPayout(r: Row): Payout {
     paymentHash: (r.payment_hash as string) ?? undefined,
     seconds: (r.seconds as number) ?? undefined,
     simulated: !!r.simulated,
+    error: (r.error as string) ?? undefined,
     createdAt: r.created_at as number,
   };
 }

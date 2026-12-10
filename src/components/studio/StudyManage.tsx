@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import AppHeader from "@/components/app/AppHeader";
 import { StatusPill } from "@/components/studio/StudioHome";
+import FundPanel from "./FundPanel";
 import { api, fmtCkb } from "@/lib/client";
 import { KIND_LABEL, type Check, type StudyPrivate, type Submission } from "@/lib/types";
 
@@ -31,6 +32,7 @@ function Copy({ text, label }: { text: string; label?: string }) {
 export default function StudyManage() {
   const { id } = useParams<{ id: string }>();
   const created = useSearchParams().get("created") === "1";
+  const router = useRouter();
   const [study, setStudy] = useState<StudyPrivate | null>(null);
   const [owner, setOwner] = useState(true);
   const [subs, setSubs] = useState<Submission[]>([]);
@@ -142,6 +144,18 @@ export default function StudyManage() {
           <Copy text={study.id} />
         </div>
       </section>
+
+      {study.status === "draft" && (
+        <section className="rise mt-8">
+          <FundPanel
+            studyId={study.id}
+            onFunded={() => {
+              router.replace(`/studio/${study.id}?created=1`);
+              void load();
+            }}
+          />
+        </section>
+      )}
 
       {/* stats */}
       <section className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -278,9 +292,11 @@ export default function StudyManage() {
               <span className="text-cream-dim">Payment</span>
               <span className="font-semibold">{study.reviewMode === "auto" ? "Instant when checks pass" : "After your approval"}</span>
             </div>
-            <button onClick={() => void toggle()} className="mt-4 w-full rounded-full border border-cream/20 py-2.5 font-semibold">
-              {study.status === "live" ? "Close project" : "Reopen project"}
-            </button>
+            {study.status !== "draft" && (
+              <button onClick={() => void toggle()} className="mt-4 w-full rounded-full border border-cream/20 py-2.5 font-semibold">
+                {study.status === "live" ? "Close project" : "Reopen project"}
+              </button>
+            )}
           </div>
         </aside>
       </div>

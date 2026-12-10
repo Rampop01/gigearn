@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import Heddles, { type HeddleStep } from "@/components/loom/Heddles";
 import LoomCanvas from "@/components/loom/LoomCanvas";
 import { fmtCkb } from "@/lib/client";
-import type { Submission } from "@/lib/types";
+import { useWallet } from "@/lib/wallet/WalletProvider";
+import type { Payout, Submission } from "@/lib/types";
 
-type Phase = "checking" | "paying" | "paid" | "review" | "rejected" | "error";
+type Phase = "checking" | "paying" | "waiting" | "paid" | "review" | "rejected" | "error";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -35,6 +36,11 @@ export default function PayoutMoment({
   const [result, setResult] = useState<Submission | null>(null);
   const [error, setError] = useState("");
   const ran = useRef(false);
+  const wallet = useWallet();
+  const walletRef = useRef(wallet);
+  useEffect(() => {
+    walletRef.current = wallet;
+  });
 
   useEffect(() => {
     if (ran.current) return;
@@ -64,8 +70,23 @@ export default function PayoutMoment({
       if (sub.status === "review" || !sub.payout) return setPhase("review");
       setProgress(5);
       setPhase("paying");
+      let paid: Payout | undefined = sub.payout.status === "succeeded" ? sub.payout : undefined;
+      if (!paid) {
+        // not sent yet: usually the wallet is still being set up. Keep nudging it until the payment lands.
+        setPhase("waiting");
+        const id = sub.payout.id;
+        const deadline = Date.now() + 5 * 60_000;
+        while (!paid && Date.now() < deadline) {
+          const list = await walletRef.current?.sync();
+          paid = list?.find((p) => p.id === id && p.status === "succeeded");
+          if (!paid) await wait(2500);
+        }
+        if (!paid) return; // stays on the waiting screen; the payout is still queued
+        setResult({ ...sub, payout: paid });
+        setPhase("paying");
+      }
       // count up to the payout's measured time
-      const target = sub.payout.seconds ?? 0.8;
+      const target = paid.seconds ?? 0.3;
       const t0 = performance.now();
       await new Promise<void>((resolve) => {
         const tick = () => {
@@ -97,10 +118,12 @@ export default function PayoutMoment({
         {phase !== "paid" && (
           <div className="rise">
             <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-cream-dim">
-              {phase === "paying" ? "Approved · sending payment" : phase === "review" ? "Held for review" : phase === "rejected" ? "Not approved" : "Checking your submission"}
+              {phase === "paying" ? "Approved · sending payment" : phase === "waiting" ? "Approved · setting up your wallet" : phase === "review" ? "Held for review" : phase === "rejected" ? "Not approved" : "Checking your submission"}
             </p>
             <h2 className="mt-2 font-display text-4xl font-extrabold leading-none tracking-tight [font-stretch:85%] sm:text-5xl">
-              {phase === "paying" ? (
+              {phase === "waiting" ? (
+                "Nearly paid."
+              ) : phase === "paying" ? (
                 <>
                   Sending over Fiber<span className="animate-pulse">…</span>
                 </>
@@ -114,7 +137,7 @@ export default function PayoutMoment({
                 "Weaving your thread"
               )}
             </h2>
-            {phase !== "error" && (
+            {phase !== "error" && phase !== "waiting" && (
               <div className="mt-8 pb-4">
                 <Heddles steps={steps} progress={progress} dye={dye} compact />
               </div>
@@ -123,6 +146,23 @@ export default function PayoutMoment({
               <p className="mt-2 font-mono text-5xl font-bold tabular" style={{ color: dye }}>
                 {elapsed.toFixed(2)}s
               </p>
+            )}
+            {phase === "waiting" && (
+              <div className="panel mt-4 rounded-3xl p-6">
+                <p className="text-lg leading-relaxed">
+                  Approved. Your <b>{fmtCkb(reward)} CKB</b> goes out the moment your wallet is ready.
+                </p>
+                <p className="mt-3 text-sm text-cream-dim">
+                  The first time, GigEarn sets up a wallet in this browser and opens a payment channel to it. That takes a minute or two, once.
+                </p>
+                <p className="mt-4 flex items-center gap-2 font-mono text-xs text-gold">
+                  <span className="size-1.5 animate-pulse rounded-full bg-gold" />
+                  {wallet?.detail ?? "Waiting for your wallet"}
+                </p>
+                <button onClick={() => onDone(null)} className="mt-6 w-full rounded-full border border-cream/15 py-3.5 font-bold text-cream">
+                  Keep going, it&apos;ll arrive on its own
+                </button>
+              </div>
             )}
             {(phase === "review" || phase === "rejected" || phase === "error") && (
               <div className={`panel mt-4 rounded-3xl p-6 ${phase === "rejected" ? "border-madder/40" : ""}`}>

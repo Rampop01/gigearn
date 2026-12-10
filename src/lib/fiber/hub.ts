@@ -45,9 +45,12 @@ export function hubWsAddress(peerId: string) {
   return process.env.HUB_WS_ADDR ?? `/ip4/127.0.0.1/tcp/8228/ws/p2p/${peerId}`;
 }
 
+/** fnn reports states as "ChannelReady" or "CHANNEL_READY" depending on version: compare in one form. */
+export const stateName = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
+
 export async function listChannels(pubkey?: string) {
   const r = await hubRpc<{ channels: HubChannel[] }>("list_channels", [pubkey ? { pubkey } : {}]);
-  return r.channels;
+  return r.channels.map((c) => ({ ...c, state: { ...c.state, state_name: stateName(c.state.state_name) } }));
 }
 
 /** Open a private one-way channel from the hub to a worker: payouts can only flow hub -> worker. */
@@ -55,6 +58,17 @@ export async function openOneWayChannel(pubkey: string, fundingCkb: bigint) {
   return hubRpc<{ temporary_channel_id: string }>("open_channel", [
     { pubkey, funding_amount: hex(fundingCkb * CKB), public: false, one_way: true },
   ]);
+}
+
+/** Pubkeys of the nodes connected to the hub right now. */
+export async function onlinePeers(): Promise<Set<string>> {
+  const r = await hubRpc<{ peers: { pubkey: string }[] }>("list_peers");
+  return new Set(r.peers.map((p) => p.pubkey));
+}
+
+/** Drop a channel that never finished opening (only allowed before it is ready). */
+export async function abandonChannel(channel_id: string) {
+  return hubRpc<null>("abandon_channel", [{ channel_id }]);
 }
 
 export type HubPayment = { payment_hash: string; status: string; failed_error?: string | null; fee?: string };

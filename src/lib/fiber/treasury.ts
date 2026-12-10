@@ -13,6 +13,11 @@ function signer() {
   return new ccc.SignerCkbPrivateKey(client, key);
 }
 
+/** Where researchers send project budgets. */
+export async function treasuryAddress(): Promise<string> {
+  return signer().getRecommendedAddress();
+}
+
 export async function treasuryStatus() {
   const s = signer();
   const address = await s.getRecommendedAddress();

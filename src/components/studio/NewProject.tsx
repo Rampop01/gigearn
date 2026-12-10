@@ -67,9 +67,8 @@ export default function NewProject() {
       const { study } = await api<{ study: StudyPrivate }>("/api/studies", {
         body: { kind, title, org, summary, reward, places, minutes, questions, externalUrl, brief, deliverable, criteria, reviewMode, tag: KINDS.find((k) => k.kind === kind)!.examples.split(" · ")[0] },
       });
-      // DEMO: funding is simulated until the Fiber funding invoice is wired in.
-      await api(`/api/studies/${study.id}/publish`, { method: "POST" });
-      router.push(`/studio/${study.id}?created=1`);
+      // saved as a draft; its page takes the payment and publishes it once the chain confirms
+      router.push(`/studio/${study.id}`);
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);
@@ -368,7 +367,7 @@ export default function NewProject() {
                   <Row k="Total" v={subtotal + fee} strong />
                 </dl>
                 <p className="mt-4 text-xs leading-relaxed text-cream-dim">
-                  You pay once over Fiber. Workers are paid from this budget only for submissions that pass. Anything unused comes back to you.
+                  You pay once, on CKB Testnet, with JoyID or any CKB wallet. Workers are paid from this budget over Fiber, only for submissions that pass. Anything unused comes back to you.
                 </p>
                 {err && <p className="mt-3 text-sm text-madder">{err}</p>}
                 <button
@@ -376,9 +375,8 @@ export default function NewProject() {
                   onClick={publish}
                   className="mt-5 w-full rounded-full bg-gold py-4 font-display text-lg font-extrabold text-ink disabled:opacity-50"
                 >
-                  {busy ? "Publishing…" : "Fund & publish"}
+                  {busy ? "Saving…" : "Continue to payment"}
                 </button>
-                <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-widest text-gold">Demo · funding simulated</p>
                 <button onClick={() => setStep(2)} className="mt-3 w-full text-sm text-cream-dim">
                   ← Back
                 </button>
@@ -405,21 +403,48 @@ function Nav({ back, next, ok }: { back: () => void; next: () => void; ok: boole
 }
 
 function Num({ label, suffix, value, set, min, max }: { label: string; suffix: string; value: number; set: (n: number) => void; min: number; max: number }) {
+  // what's in the box while typing; it can be empty, and settles to a valid number on blur
+  const [text, setText] = useState(String(value));
+  const [typing, setTyping] = useState(false);
+  const clamp = (n: number) => Math.max(min, Math.min(max, n));
+  const step = (d: number) => {
+    const n = clamp(value + d);
+    set(n);
+    setText(String(n));
+  };
   return (
-    <label className="panel block rounded-[22px] p-4">
-      <span className="text-sm text-cream-dim">{label}</span>
-      <div className="mt-2 flex items-baseline gap-2">
+    <div className="panel rounded-[22px] p-4">
+      <label htmlFor={`num-${label}`} className="text-sm text-cream-dim">
+        {label}
+      </label>
+      <div className="mt-2 flex items-center gap-2">
+        <button type="button" onClick={() => step(-1)} aria-label={`Less ${label}`} className="grid size-9 shrink-0 place-items-center rounded-full border border-cream/15 text-lg text-cream/80 hover:border-gold hover:text-gold">
+          −
+        </button>
         <input
-          type="number"
-          min={min}
-          max={max}
-          value={value}
-          onChange={(e) => set(Math.max(min, Math.min(max, Number(e.target.value) || min)))}
-          className="w-full bg-transparent font-display text-4xl font-extrabold tabular outline-none"
+          id={`num-${label}`}
+          type="text"
+          inputMode="numeric"
+          value={typing ? text : String(value)}
+          onFocus={(e) => {
+            setTyping(true);
+            setText(String(value));
+            e.target.select();
+          }}
+          onChange={(e) => {
+            const t = e.target.value.replace(/[^\d]/g, "");
+            setText(t);
+            if (t) set(clamp(Number(t)));
+          }}
+          onBlur={() => setTyping(false)}
+          className="w-full min-w-0 rounded-xl border border-cream/15 bg-ink/40 px-3 py-1 text-center font-display text-3xl font-extrabold tabular outline-none focus:border-gold"
         />
-        <span className="text-sm text-cream-dim">{suffix}</span>
+        <button type="button" onClick={() => step(1)} aria-label={`More ${label}`} className="grid size-9 shrink-0 place-items-center rounded-full border border-cream/15 text-lg text-cream/80 hover:border-gold hover:text-gold">
+          +
+        </button>
       </div>
-    </label>
+      <p className="mt-2 text-center text-xs text-cream-dim">{suffix}</p>
+    </div>
   );
 }
 

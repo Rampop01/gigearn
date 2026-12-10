@@ -13,17 +13,14 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  // The browser Fiber node needs SharedArrayBuffer, so pages must be cross-origin isolated.
+  // The browser Fiber node needs SharedArrayBuffer, so the pages that run it are cross-origin
+  // isolated. Only those: isolation also blocks wallet popups (JoyID) on the research pages.
   async headers() {
-    return [
-      {
-        source: "/:path*",
-        headers: [
-          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-          { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
-        ],
-      },
+    const isolated = [
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+      { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
     ];
+    return ["/work", "/work/:path*", "/lab"].map((source) => ({ source, headers: isolated }));
   },
 };
 

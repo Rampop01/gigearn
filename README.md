@@ -42,6 +42,23 @@ Code is in `src/lib/server/verify.ts`. There are four checks:
 
 Any failed check rejects the submission, and the worker sees the reason. A flag sends it to the researcher for review. Task projects always go to review.
 
+## How a project is paid for
+
+The researcher pays once, up front: the reward for every place plus the 10% fee. The payment is an ordinary on-chain CKB transaction to the GigEarn treasury, made with JoyID (passkey sign-in) or any other CKB wallet.
+
+The server doesn't take the browser's word that it was paid. It reads the transaction from the chain and checks that:
+
+- it is in a block,
+- it pays the treasury the project's exact amount,
+- it wasn't sent by the treasury itself,
+- it hasn't already funded another project.
+
+Only then does the project go live. Each project's exact amount is its budget plus a tag of less than 0.001 CKB, worked out from the project ID (for example 88.0005255 CKB). The tag ties a payment to one project, so nobody can claim someone else's transaction for their own project.
+
+Why on-chain and not Fiber for this side? A researcher pays once per project, so a one-off on-chain payment is simpler for them than opening a Fiber channel first. Fiber is used where it matters: the many small, instant payouts to workers.
+
+Code: `src/lib/server/funding.ts` and `src/components/studio/FundPanel.tsx`.
+
 ## How Fiber is used
 
 - **Hub:** we run our own `fnn` v0.10.1 node on testnet. It holds the payout funds.
@@ -52,7 +69,14 @@ Any failed check rejects the submission, and the worker sees the reason. A flag 
   - `get_payment` confirms each payout and times it.
 - **Channel reserve:** the worker's side of a channel needs about 100 CKB, which is refundable when the channel closes. A treasury key sends new workers that reserve on-chain first. The treasury uses `@ckb-ccc/core`.
 
-Hub RPC code is in `src/lib/fiber/hub.ts`, and the browser side is in `src/components/lab/FiberLab.tsx`.
+What happens for a worker:
+
+1. They open the Earn tab. Their browser starts its own Fiber node and connects to the hub. Only one tab runs it at a time.
+2. The first time, setup runs on its own. The treasury sends the node its starter CKB, then the hub opens a one-way channel to it with 500 CKB of payout room. This takes a minute or two and shows as "Setting up your wallet" on the Earn page.
+3. When a submission passes, or a researcher approves one, the hub sends the reward over that channel. The receipt shows the payment hash and how long it took.
+4. If the worker's browser is closed at that moment, the payout waits in a queue and is sent the next time they open GigEarn. A payout is never sent twice: once the hub gives it a payment hash, we only check on that payment, and only a payment the hub reports as failed goes back in the queue.
+
+Hub RPC code is in `src/lib/fiber/hub.ts`. Wallet setup is in `src/lib/server/wallet.ts`, the payout queue in `src/lib/server/payouts.ts`, and the browser node in `src/lib/wallet/WalletProvider.tsx`.
 
 ## Status
 
@@ -60,13 +84,14 @@ Hub RPC code is in `src/lib/fiber/hub.ts`, and the browser side is in `src/compo
 |---|---|
 | Projects, IDs, share links, completion codes, submissions, checks, approve/reject, CSV | Working, stored in SQLite |
 | Hub node on testnet, browser node connecting to it | Working |
-| Treasury grant, one-way channel, keysend payment (`/lab` page) | Built. First full run waits on testnet CKB for the treasury |
-| Paying workers when a submission passes | **In progress.** Not connected to Fiber yet. For now an approval records a placeholder payout, labelled "Demo payout" in the app |
-| Researcher funding a project ("Fund & publish") | **In progress.** No Fiber invoice yet |
+| Worker wallet setup: starter CKB, one-way channel | Working on testnet |
+| Paying workers when a submission passes or is approved | Working on testnet: keysend from the hub to the worker's browser node, with a queue for workers who are offline |
+| Researcher funding a project | Working on testnet: on-chain payment with JoyID or any CKB wallet, checked on-chain before the project goes live |
+| Refunding unused budget when a project closes | Not built yet |
 | AI check | Heuristic only |
 | Accounts | None. A random ID is kept in your browser's localStorage |
 
-Next: approvals call the same keysend path the `/lab` page runs, and new workers get their channel set up on their first project.
+Next: refund unused budget when a project closes, and let workers move what they've earned out of the channel to their own wallet.
 
 ## Run it
 
@@ -78,22 +103,20 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. The app runs without a Fiber node (payouts are placeholders until that part lands). Four example projects are created on first run.
+Open http://localhost:3000. Four example projects are created on first run. Projects, submissions and checks work without a Fiber node. Payouts need the hub and the treasury (below); until those are running, approved payouts wait in the queue.
 
 The browser needs `crossOriginIsolated` for the WASM node. `next.config.ts` sends the COOP/COEP headers for this.
 
-### Running the Fiber part (`/lab`)
+### Running the Fiber part
 
 1. Download `fnn` v0.10.1 from the Fiber releases.
 2. Start it with the testnet `config.yml` from that release. Keep RPC on `127.0.0.1:8227`.
 3. fnn listens on `/tcp/8228` and `/tcp/8228/ws`. The browser node dials the `/ws` address.
 4. Fund the node's address with testnet CKB from https://faucet.nervos.org.
 5. In `.env.local`, set `HUB_PEER_ID` to the node's peer ID, and set `TREASURY_PRIVATE_KEY` to a testnet key that holds a few hundred CKB.
-6. With `npm run dev` running (`/lab` is off in production builds unless `LAB_ENABLED=1`), open http://localhost:3000/lab and run the four steps:
-   1. Start your browser node.
-   2. Get the starter CKB.
-   3. The hub opens a channel.
-   4. The hub pays 1 CKB.
+6. Open http://localhost:3000/work. The wallet sets itself up; when the chip says "Fiber wallet ready", do a project and you'll be paid over Fiber.
+
+There is also a step-by-step test page at `/lab` (on in `npm run dev`, off in production unless `LAB_ENABLED=1`).
 
 When the app is hosted, browsers need `wss://`, so put the hub's WebSocket port behind a TLS proxy and set `HUB_WS_ADDR`.
 
@@ -103,9 +126,12 @@ The researcher pays the rewards up front, plus a 10% platform fee. Unused budget
 
 ## Known limitations
 
-- Payouts and project funding are not on Fiber yet (see Status).
+- Unused budget isn't refunded automatically yet (see Status).
+- Researcher funds land in the treasury and payouts come from the hub. They are two wallets, and moving money between them is manual for now.
+- Earnings stay in the worker's channel for now. There is no button yet to close it and move the CKB to another wallet.
+- The wallet lives in one browser. Clearing site data loses the node's keys and whatever is in its channel.
 - There is no login. Your projects and earnings are tied to one browser.
-- One hub node. Each new worker costs the treasury about 100 CKB of locked reserve until their channel closes.
+- One hub node. Each new worker costs about 170 CKB from the treasury (mostly the node's refundable reserve) plus the hub's 600 CKB in their channel, until it closes. Starter grants are capped at 40 an hour.
 - Testnet only.
 
 ## Code map

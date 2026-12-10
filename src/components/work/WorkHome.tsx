@@ -7,6 +7,8 @@ import AppHeader from "@/components/app/AppHeader";
 import Cloth from "@/components/loom/Cloth";
 import { api, fmtCkb } from "@/lib/client";
 import { useMedia } from "@/lib/useMedia";
+import { useWallet } from "@/lib/wallet/WalletProvider";
+import WalletChip from "./WalletChip";
 import { FOOTER_DYES } from "@/lib/weave";
 import { KIND_LABEL, type Payout, type Study, type Submission } from "@/lib/types";
 
@@ -36,7 +38,12 @@ export default function WorkHome() {
   const router = useRouter();
   const desktop = useMedia("(min-width: 1024px)");
   const [studies, setStudies] = useState<Study[] | null>(null);
-  const [payouts, setPayouts] = useState<Payout[]>([]);
+  const [loaded, setLoaded] = useState<Payout[]>([]);
+  const wallet = useWallet();
+  // the wallet reports fresh payouts every few seconds; before its first report use what we loaded
+  const all = wallet?.payouts ?? loaded;
+  const payouts = useMemo(() => all.filter((p) => p.status === "succeeded"), [all]);
+  const onTheWay = all.filter((p) => p.status === "queued" || p.status === "sent");
   const [mine, setMine] = useState<Mine[]>([]);
   const [open, setOpen] = useState<Payout | null>(null);
   const [code, setCode] = useState("");
@@ -46,7 +53,7 @@ export default function WorkHome() {
     sessionStorage.removeItem("gigearn.justWoven");
     void Promise.all([api<{ studies: Study[] }>("/api/studies"), api<{ payouts: Payout[]; submissions: Mine[] }>("/api/me")]).then(([a, b]) => {
       setStudies(a.studies);
-      setPayouts(b.payouts);
+      setLoaded(b.payouts);
       setMine(b.submissions);
     });
   }, []);
@@ -100,13 +107,12 @@ export default function WorkHome() {
                 <span className={`rounded-full px-3 py-1.5 font-semibold backdrop-blur ${trusted ? "bg-kente/20 text-kente" : "bg-gold/20 text-gold"}`}>
                   ● {trusted ? "Trusted" : "New worker"} · {payouts.length} approved
                 </span>
-                {payouts.length > 0 ? (
+                {payouts.length > 0 && (
                   <span className="rounded-full bg-ink/60 px-3 py-1.5 text-cream/80 backdrop-blur">
                     avg payout <b className="font-mono text-cream">{avg.toFixed(2)}s</b>
                   </span>
-                ) : (
-                  <span className="rounded-full bg-ink/60 px-3 py-1.5 text-cream/80 backdrop-blur">Your first payout weaves the first band</span>
                 )}
+                <WalletChip />
               </div>
             </div>
 
@@ -179,16 +185,23 @@ export default function WorkHome() {
             </section>
           )}
 
-          {payouts.length > 0 && (
+          {all.length > 0 && (
             <section className="mt-10">
               <h3 className="font-display text-lg font-bold">Recent payouts</h3>
+              {onTheWay.length > 0 && (
+                <p className="mt-1 text-sm text-cream-dim">
+                  Payouts on their way are sent as soon as your wallet is set up and online. Keep GigEarn open.
+                </p>
+              )}
               <ul className="mt-3 divide-y divide-cream/8 overflow-hidden rounded-[22px] border border-cream/10">
-                {payouts.slice(0, 6).map((p) => (
+                {all.slice(0, 8).map((p) => (
                   <li key={p.id}>
                     <button onClick={() => setOpen(p)} className="flex w-full items-center gap-3 bg-night/60 px-4 py-3 text-left transition hover:bg-dusk/70">
                       <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: p.dye }} />
                       <span className="min-w-0 flex-1 truncate text-sm">{p.studyTitle}</span>
-                      <span className="font-mono text-xs text-cream-dim">{p.seconds?.toFixed(2)}s</span>
+                      <span className="font-mono text-xs text-cream-dim">
+                        {p.status === "succeeded" ? (p.seconds ? `${p.seconds.toFixed(2)}s` : "paid") : p.status === "failed" ? "failed" : "on its way"}
+                      </span>
                       <span className="w-16 text-right font-display font-bold text-gold">+{fmtCkb(p.amount)}</span>
                     </button>
                   </li>
@@ -212,9 +225,15 @@ export default function WorkHome() {
                 <dd className="font-display text-xl font-extrabold text-gold">+{fmtCkb(open.amount)} CKB</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-cream-dim">Paid in</dt>
-                <dd className="font-mono">{open.seconds?.toFixed(2)} s</dd>
+                <dt className="text-cream-dim">Status</dt>
+                <dd>{open.status === "succeeded" ? "Paid over Fiber" : open.status === "failed" ? "Failed" : "On its way"}</dd>
               </div>
+              {open.seconds !== undefined && (
+                <div className="flex justify-between">
+                  <dt className="text-cream-dim">Paid in</dt>
+                  <dd className="font-mono">{open.seconds.toFixed(2)} s</dd>
+                </div>
+              )}
               <div className="flex justify-between gap-4">
                 <dt className="text-cream-dim">Payment</dt>
                 <dd className="truncate font-mono">{open.paymentHash ?? "–"}</dd>
@@ -224,7 +243,8 @@ export default function WorkHome() {
                 <dd>{new Date(open.createdAt).toLocaleString()}</dd>
               </div>
             </dl>
-            {open.simulated && <p className="mt-6 rounded-xl bg-gold/10 px-3 py-2 text-xs text-gold">Demo payout. Real payment hashes appear once payouts run over Fiber.</p>}
+            {open.simulated && <p className="mt-6 rounded-xl bg-gold/10 px-3 py-2 text-xs text-gold">Made before payouts ran over Fiber, so there is no payment hash.</p>}
+            {open.error && open.status !== "succeeded" && <p className="mt-6 rounded-xl bg-madder/10 px-3 py-2 text-xs text-madder">Last try: {open.error}</p>}
           </div>
         </div>
       )}

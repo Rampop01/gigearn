@@ -67,7 +67,30 @@ export function db(): DatabaseSync {
       simulated INTEGER NOT NULL DEFAULT 1,
       created_at INTEGER NOT NULL
     );
+    -- each worker's browser Fiber node, and how far its payout channel has got
+    CREATE TABLE IF NOT EXISTS wallets (
+      uid TEXT PRIMARY KEY,
+      pubkey TEXT NOT NULL UNIQUE,
+      address TEXT NOT NULL,
+      stage TEXT NOT NULL DEFAULT 'new',  -- new | funding | opening | ready
+      starter_at INTEGER,                 -- last time the treasury sent starter CKB
+      starter_tx TEXT,
+      opened_at INTEGER,                  -- last time the hub asked to open a channel
+      updated_at INTEGER NOT NULL
+    );
   `);
+  // columns added after the first release
+  const add = (table: string, col: string) => {
+    try {
+      d.exec(`ALTER TABLE ${table} ADD COLUMN ${col}`);
+    } catch {
+      // already there
+    }
+  };
+  for (const col of ["attempts INTEGER NOT NULL DEFAULT 0", "error TEXT", "paid_at INTEGER"]) add("payouts", col);
+  // the researcher's on-chain payment that funded the project
+  for (const col of ["fund_tx TEXT", "fund_ckb REAL", "fund_from TEXT", "funded_at INTEGER"]) add("studies", col);
+  d.exec("CREATE UNIQUE INDEX IF NOT EXISTS studies_fund_tx ON studies (fund_tx)");
   g.__gigearnDb = d;
   seedIfEmpty(d);
   return d;

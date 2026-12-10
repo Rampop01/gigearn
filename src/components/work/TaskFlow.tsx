@@ -8,6 +8,7 @@ import Cloth from "@/components/loom/Cloth";
 import { FOOTER_DYES } from "@/lib/weave";
 import { Logo } from "@/components/brand/Logo";
 import { api, fmtCkb, myUid } from "@/lib/client";
+import { useWallet } from "@/lib/wallet/WalletProvider";
 import { KIND_LABEL, type Question, type Study, type Submission } from "@/lib/types";
 
 type Answers = Record<string, string | number>;
@@ -343,8 +344,12 @@ function Job({ study, sub, onStart, onSubmit }: { study: Study; sub: Submission 
 /* ------------------------------------------------------------ result / done */
 
 function Result({ study, sub }: { study: Study; sub: Submission }) {
+  // the wallet reports payouts every few seconds, so a payout on its way flips to paid here
+  const wallet = useWallet();
+  const payout = wallet?.payouts?.find((p) => p.submissionId === sub.id) ?? sub.payout;
+  const paid = payout?.status === "succeeded";
   const tone = sub.status === "approved" ? "#22a565" : sub.status === "review" ? "#f5b700" : "#e0492f";
-  const title = sub.status === "approved" ? "Paid." : sub.status === "review" ? "Waiting for review." : "Not approved.";
+  const title = sub.status === "approved" ? (paid ? "Paid." : "Approved.") : sub.status === "review" ? "Waiting for review." : "Not approved.";
   return (
     <section className="rise mt-10 flex-1 lg:mt-[8vh]">
       <p className="font-mono text-[11px] uppercase tracking-[0.3em]" style={{ color: tone }}>
@@ -352,10 +357,12 @@ function Result({ study, sub }: { study: Study; sub: Submission }) {
       </p>
       <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight [font-stretch:85%]">{title}</h1>
       {sub.reason && <p className="mt-4 text-lg text-cream/75">{sub.reason}</p>}
-      {sub.payout && (
+      {payout && (
         <p className="mt-6 inline-flex items-baseline gap-2 rounded-full bg-kente/10 px-5 py-2.5">
-          <span className="font-display text-2xl font-extrabold text-kente">+{fmtCkb(sub.payout.amount)} CKB</span>
-          <span className="font-mono text-sm text-cream-dim">paid in {sub.payout.seconds?.toFixed(2)}s</span>
+          <span className="font-display text-2xl font-extrabold text-kente">+{fmtCkb(payout.amount)} CKB</span>
+          <span className="font-mono text-sm text-cream-dim">
+            {paid ? (payout.seconds ? `paid over Fiber in ${payout.seconds.toFixed(2)}s` : "paid over Fiber") : wallet?.detail ?? "on its way to your wallet"}
+          </span>
         </p>
       )}
       <div className="mt-6 flex flex-wrap gap-2">

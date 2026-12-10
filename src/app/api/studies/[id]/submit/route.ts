@@ -1,4 +1,5 @@
-import { submit } from "@/lib/server/studies";
+import { getPayoutFor, submit } from "@/lib/server/studies";
+import { payQueued } from "@/lib/server/payouts";
 import { bad, body, uid } from "@/lib/server/http";
 
 export async function POST(req: Request, ctx: RouteContext<"/api/studies/[id]/submit">) {
@@ -15,11 +16,16 @@ export async function POST(req: Request, ctx: RouteContext<"/api/studies/[id]/su
             .map(([k, v]) => [k.slice(0, 20), typeof v === "number" ? v : String(v).slice(0, 4000)]),
         )
       : undefined;
+  let submission;
   try {
-    return Response.json({
-      submission: submit(id, me, { answers, code: b.code?.slice(0, 40), proof: b.proof?.slice(0, 6000) }),
-    });
+    submission = submit(id, me, { answers, code: b.code?.slice(0, 40), proof: b.proof?.slice(0, 6000) });
   } catch (e) {
     return bad((e as Error).message, 409);
   }
+  // approved: pay now over Fiber if the worker's wallet is ready, otherwise it stays queued
+  if (submission.payout && submission.payout.status !== "succeeded") {
+    await payQueued(me).catch((e) => console.error("payout", e));
+    submission = { ...submission, payout: getPayoutFor(submission.id) };
+  }
+  return Response.json({ submission });
 }

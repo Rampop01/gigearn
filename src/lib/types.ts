@@ -33,7 +33,7 @@ export type Study = {
 };
 
 /** Owner-only fields. */
-export type StudyPrivate = Study & { completionCode?: string; owner: string };
+export type StudyPrivate = Study & { completionCode?: string; owner: string; fundTx?: string };
 
 export type CheckStatus = "pass" | "flag" | "fail";
 export type Check = { key: "rules" | "gold" | "ai" | "trust" | "code" | "review"; label: string; status: CheckStatus; detail: string };
@@ -64,6 +64,8 @@ export type Payout = {
   paymentHash?: string;
   seconds?: number;
   simulated: boolean;
+  /** Why the last attempt to pay didn't go through (it will be retried). */
+  error?: string;
   createdAt: number;
 };
 
@@ -75,3 +77,13 @@ export const KIND_LABEL: Record<StudyKind, string> = {
 
 /** Platform fee on top of rewards. */
 export const FEE_RATE = 0.1;
+
+/** What a researcher pays to publish: every place's reward, plus the platform fee. Rounded to 0.01 CKB. */
+export function budgetOf(reward: number, places: number) {
+  const subtotal = Math.round(reward * places * 100) / 100;
+  const fee = Math.round(subtotal * FEE_RATE * 100) / 100;
+  return { subtotal, fee, total: Math.round((subtotal + fee) * 100) / 100 };
+}
+
+/** A CKB cell can't hold less than this, so a single on-chain payment must be at least this big. */
+export const MIN_FUNDING_CKB = 62;
