@@ -10,14 +10,15 @@ export async function POST(req: Request, ctx: RouteContext<"/api/submissions/[id
   if (typeof b?.approve !== "boolean") return bad("approve must be true or false");
   let submission;
   try {
-    submission = decide(me, id, b.approve, b.reason?.slice(0, 300));
+    submission = await decide(me, id, b.approve, b.reason?.slice(0, 300));
   } catch (e) {
-    return bad((e as Error).message, 404);
+    const m = (e as Error).message;
+    return bad(m, m === "Not found" ? 404 : 400);
   }
   // approving pays the worker now if their wallet is online; otherwise when they next open GigEarn
   if (submission.payout && submission.payout.status !== "succeeded") {
     await payQueued(submission.worker).catch((e) => console.error("payout", e));
-    submission = { ...submission, payout: getPayoutFor(submission.id) };
+    submission = { ...submission, payout: await getPayoutFor(submission.id) };
   }
   return Response.json({ submission });
 }

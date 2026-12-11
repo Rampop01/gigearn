@@ -1,5 +1,5 @@
 import "server-only";
-import { db } from "./db";
+import { get, run } from "./db";
 import { CKB, abandonChannel, listChannels, onlinePeers, openOneWayChannel, type HubChannel } from "@/lib/fiber/hub";
 import { STARTER_TARGET_CKB, balanceOf, grantStarter } from "@/lib/fiber/treasury";
 
@@ -37,36 +37,40 @@ const GRANTS_PER_HOUR = 40;
 const PENDING = new Set(["NEGOTIATING_FUNDING", "COLLABORATING_FUNDING_TX", "SIGNING_COMMITMENT", "AWAITING_TX_SIGNATURES", "AWAITING_CHANNEL_READY"]);
 const ckb = (hexShannons: string) => Number(BigInt(hexShannons)) / Number(CKB);
 
-export function walletOf(uid: string): Row | null {
-  return (db().prepare("SELECT * FROM wallets WHERE uid = ?").get(uid) as Row | undefined) ?? null;
+export async function walletOf(uid: string): Promise<Row | null> {
+  return (await get<Row>("SELECT * FROM wallets WHERE uid = ?", uid)) ?? null;
 }
 
 /** Link this browser's node to the user. A browser keeps one node, so this rarely changes. */
-export function registerWallet(uid: string, pubkey: string, address: string): Row {
+export async function registerWallet(uid: string, pubkey: string, address: string): Promise<Row> {
   if (!/^0[23][0-9a-f]{64}$/i.test(pubkey)) throw new Error("Invalid node pubkey");
   if (!/^ckt1[0-9a-z]{40,120}$/.test(address)) throw new Error("Testnet address required");
-  const owner = db().prepare("SELECT uid FROM wallets WHERE pubkey = ?").get(pubkey) as { uid: string } | undefined;
+  const owner = await get<{ uid: string }>("SELECT uid FROM wallets WHERE pubkey = ?", pubkey);
   if (owner && owner.uid !== uid) throw new Error("This node belongs to another account");
-  const cur = walletOf(uid);
+  const cur = await walletOf(uid);
   if (!cur) {
-    db().prepare("INSERT INTO wallets (uid, pubkey, address, stage, updated_at) VALUES (?, ?, ?, 'new', ?)").run(uid, pubkey, address, Date.now());
+    await run("INSERT INTO wallets (uid, pubkey, address, stage, updated_at) VALUES (?, ?, ?, 'new', ?) ON CONFLICT DO NOTHING", uid, pubkey, address, Date.now());
   } else if (cur.pubkey !== pubkey || cur.address !== address) {
     // the browser storage was reset and a new node was made: start over for it
-    db()
-      .prepare("UPDATE wallets SET pubkey = ?, address = ?, stage = 'new', starter_at = NULL, starter_tx = NULL, opened_at = NULL, updated_at = ? WHERE uid = ?")
-      .run(pubkey, address, Date.now(), uid);
+    await run(
+      "UPDATE wallets SET pubkey = ?, address = ?, stage = 'new', starter_at = NULL, starter_tx = NULL, opened_at = NULL, updated_at = ? WHERE uid = ?",
+      pubkey,
+      address,
+      Date.now(),
+      uid,
+    );
   }
-  return walletOf(uid)!;
+  return (await walletOf(uid))!;
 }
 
-function setStage(uid: string, stage: Stage, extra: Partial<Pick<Row, "starter_at" | "opened_at">> & { starter_tx?: string } = {}) {
+async function setStage(uid: string, stage: Stage, extra: Partial<Pick<Row, "starter_at" | "opened_at">> & { starter_tx?: string } = {}) {
   const sets = ["stage = ?", "updated_at = ?"];
   const vals: (string | number)[] = [stage, Date.now()];
   for (const [k, v] of Object.entries(extra)) {
     sets.push(`${k} = ?`);
     vals.push(v as string | number);
   }
-  db().prepare(`UPDATE wallets SET ${sets.join(", ")} WHERE uid = ?`).run(...vals, uid);
+  await run(`UPDATE wallets SET ${sets.join(", ")} WHERE uid = ?`, ...vals, uid);
 }
 
 /** The ready channel the hub can pay this worker through, with the most left in it. */
@@ -88,7 +92,7 @@ export function advance(uid: string, need = 0): Promise<WalletState> {
 }
 
 async function step(uid: string, need: number): Promise<WalletState> {
-  const w = walletOf(uid);
+  const w = await walletOf(uid);
   if (!w) return { stage: "new", online: false, float: 0, received: 0, detail: "No wallet yet" };
   const [channels, peers] = await Promise.all([listChannels(w.pubkey), onlinePeers()]);
   const online = peers.has(w.pubkey);
@@ -99,7 +103,7 @@ async function step(uid: string, need: number): Promise<WalletState> {
 
   // 1. ready: a channel with enough left in it for what we owe
   if (best && float >= Math.max(need, 1)) {
-    if (w.stage !== "ready") setStage(uid, "ready");
+    if (w.stage !== "ready") await setStage(uid, "ready");
     return state("ready", online ? "Ready to be paid" : "Offline. Payouts wait until GigEarn is open");
   }
 
@@ -108,7 +112,7 @@ async function step(uid: string, need: number): Promise<WalletState> {
   if (pending.length) {
     const stale = w.opened_at !== null && Date.now() - w.opened_at > OPEN_TIMEOUT_MS;
     if (!stale) {
-      if (w.stage !== "opening") setStage(uid, "opening");
+      if (w.stage !== "opening") await setStage(uid, "opening");
       return state("opening", "Opening your payment channel");
     }
     // stuck (usually the browser closed mid-way): drop it and try again below
@@ -123,15 +127,15 @@ async function step(uid: string, need: number): Promise<WalletState> {
   if (have < NEEDS_ON_CHAIN) {
     const recent = w.starter_at !== null && Date.now() - w.starter_at < STARTER_RETRY_MS;
     if (recent) return state("funding", "Starter CKB sent, waiting for the block to confirm");
-    const hour = (db().prepare("SELECT COUNT(*) AS n FROM wallets WHERE starter_at > ?").get(Date.now() - 3_600_000) as { n: number }).n;
+    const hour = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM wallets WHERE starter_at > ?", Date.now() - 3_600_000))?.n ?? 0;
     if (hour >= GRANTS_PER_HOUR) return state("funding", "Lots of new workers right now. Setup will continue shortly");
     const g = await grantStarter(w.address);
-    setStage(uid, "funding", { starter_at: Date.now(), ...(g ? { starter_tx: g.txHash } : {}) });
+    await setStage(uid, "funding", { starter_at: Date.now(), ...(g ? { starter_tx: g.txHash } : {}) });
     return state("funding", "Starter CKB sent, waiting for the block to confirm");
   }
 
   // 4. funded and online: the hub opens the channel
   await openOneWayChannel(w.pubkey, HUB_RESERVE_CKB + CHANNEL_FLOAT_CKB);
-  setStage(uid, "opening", { opened_at: Date.now() });
+  await setStage(uid, "opening", { opened_at: Date.now() });
   return state("opening", "Opening your payment channel");
 }

@@ -24,9 +24,13 @@ export type Study = {
   deliverable?: "text" | "link" | "image";
   criteria?: string;
   reviewMode: "auto" | "manual";
+  /** A submission that fails a check: held for the researcher (default) or rejected automatically. */
+  onFail: "hold" | "reject";
   status: "draft" | "live" | "closed";
   funded: boolean;
   createdAt: number;
+  /** % of decided submissions this researcher approves, once they've decided enough to say. */
+  approvalRate?: number;
   // counts
   filled: number;
   approved: number;
@@ -51,6 +55,17 @@ export type Submission = {
   startedAt: number;
   submittedAt?: number;
   payout?: Payout;
+  /** Set when the researcher reported this worker over this submission (owner view only). */
+  report?: { reason: ReportReason; note?: string };
+};
+
+export type ReportReason = "bot" | "copied" | "fake" | "abuse" | "other";
+export const REPORT_REASONS: Record<ReportReason, string> = {
+  bot: "Looks automated or random",
+  copied: "Copied or duplicate answers",
+  fake: "Fake proof or code",
+  abuse: "Abusive or offensive",
+  other: "Something else",
 };
 
 export type Payout = {

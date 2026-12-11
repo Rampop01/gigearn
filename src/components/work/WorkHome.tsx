@@ -154,6 +154,11 @@ export default function WorkHome() {
                       <p className="mt-1.5 text-xs text-cream-dim">
                         ~{t.minutes} min · {t.places - t.filled} places left · <span className="font-mono">{t.id}</span>
                       </p>
+                      {t.approvalRate !== undefined && (
+                        <p className={`mt-1 text-xs ${t.approvalRate >= 80 ? "text-kente" : t.approvalRate >= 50 ? "text-gold" : "text-madder"}`}>
+                          Researcher approves {t.approvalRate}% of work
+                        </p>
+                      )}
                     </div>
                     <div className="flex w-16 shrink-0 flex-col items-end">
                       <span className="font-display text-2xl font-extrabold leading-none tabular" style={{ color: t.dye }}>
@@ -170,14 +175,15 @@ export default function WorkHome() {
 
           {waiting.length > 0 && (
             <section className="mt-10">
-              <h3 className="font-display text-lg font-bold">Waiting for review</h3>
+              <h3 className="font-display text-lg font-bold">On hold</h3>
+              <p className="mt-1 text-sm text-cream-dim">The researcher is taking a look. You&apos;re paid automatically if they release it.</p>
               <ul className="mt-3 space-y-2">
                 {waiting.map((w) => (
                   <li key={w.id}>
                     <Link href={`/work/task/${w.studyId}`} className="flex items-center gap-3 rounded-2xl border border-gold/20 bg-gold/5 px-4 py-3 text-sm">
                       <span className="h-6 w-1.5 rounded-full" style={{ background: w.dye }} />
                       <span className="min-w-0 flex-1 truncate">{w.studyTitle}</span>
-                      <span className="text-gold">+{fmtCkb(w.reward)} pending</span>
+                      <span className="text-gold">+{fmtCkb(w.reward)} on hold</span>
                     </Link>
                   </li>
                 ))}

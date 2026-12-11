@@ -7,11 +7,66 @@ import AppHeader from "@/components/app/AppHeader";
 import { StatusPill } from "@/components/studio/StudioHome";
 import FundPanel from "./FundPanel";
 import { api, fmtCkb } from "@/lib/client";
-import { KIND_LABEL, type Check, type StudyPrivate, type Submission } from "@/lib/types";
+import { KIND_LABEL, REPORT_REASONS, type Check, type ReportReason, type StudyPrivate, type Submission } from "@/lib/types";
 
 const TONE: Record<Check["status"], string> = { pass: "#22a565", flag: "#f5b700", fail: "#e0492f" };
 const SUB_TONE: Record<Submission["status"], string> = { approved: "#22a565", review: "#f5b700", rejected: "#e0492f", started: "#b9b09c" };
-const SUB_LABEL: Record<Submission["status"], string> = { approved: "Paid", review: "Needs review", rejected: "Rejected", started: "In progress" };
+const SUB_LABEL: Record<Submission["status"], string> = { approved: "Paid", review: "On hold", rejected: "Rejected", started: "In progress" };
+
+/** Report the worker behind a submission: pick a reason, add a note. */
+function ReportForm({ sub, onDone }: { sub: Submission; onDone: () => void }) {
+  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  return (
+    <div className="mt-4 rounded-2xl border border-madder/30 bg-madder/5 p-4">
+      <p className="font-semibold text-madder">Report this worker</p>
+      <p className="mt-1 text-xs text-cream/65">
+        {sub.status === "approved"
+          ? "This worker was already paid over Fiber, and that can't be reversed. "
+          : sub.status === "review"
+            ? "This also rejects the held submission. "
+            : ""}
+        They won&apos;t be able to take your projects again. If another researcher reports them too, their work everywhere is held for review, and after reports from 3 researchers their account is paused for 14 days. Reports fade once a worker does good work elsewhere.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {(Object.keys(REPORT_REASONS) as ReportReason[]).map((r) => (
+          <button
+            key={r}
+            onClick={() => setReason(r)}
+            className={`rounded-full border px-3 py-1.5 text-xs transition ${reason === r ? "border-madder bg-madder/20 text-cream" : "border-cream/15 text-cream/75"}`}
+          >
+            {REPORT_REASONS[r]}
+          </button>
+        ))}
+      </div>
+      <input
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder="Anything the worker or GigEarn should know (optional)"
+        className="mt-3 w-full rounded-full border border-cream/15 bg-transparent px-4 py-2 text-sm outline-none focus:border-madder"
+      />
+      {err && <p className="mt-2 text-xs text-madder">{err}</p>}
+      <button
+        disabled={!reason || busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await api(`/api/submissions/${sub.id}/report`, { body: { reason, note } });
+            onDone();
+          } catch (e) {
+            setErr((e as Error).message);
+            setBusy(false);
+          }
+        }}
+        className="mt-3 rounded-full bg-madder px-5 py-2 text-sm font-bold text-cream disabled:opacity-40"
+      >
+        {busy ? "Reporting…" : "Report worker"}
+      </button>
+    </div>
+  );
+}
 
 function Copy({ text, label }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
@@ -37,6 +92,7 @@ export default function StudyManage() {
   const [owner, setOwner] = useState(true);
   const [subs, setSubs] = useState<Submission[]>([]);
   const [open, setOpen] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "review">("all");
   const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
   const [err, setErr] = useState("");
@@ -62,9 +118,23 @@ export default function StudyManage() {
   }, [load]);
 
   async function decide(sid: string, approve: boolean) {
-    const reason = approve ? undefined : (prompt("Tell the worker why (they will see this):") ?? undefined);
-    if (!approve && reason === undefined) return;
-    await api(`/api/submissions/${sid}/decide`, { body: { approve, reason } });
+    let reason: string | undefined;
+    if (!approve) {
+      // the worker always sees why: no reason, no rejection
+      for (;;) {
+        const r = prompt("Tell the worker why you're rejecting it. They will see this:");
+        if (r === null) return;
+        if (r.trim().length >= 5) {
+          reason = r.trim();
+          break;
+        }
+      }
+    }
+    try {
+      await api(`/api/submissions/${sid}/decide`, { body: { approve, reason } });
+    } catch (e) {
+      alert((e as Error).message);
+    }
     await load();
   }
 
@@ -162,7 +232,7 @@ export default function StudyManage() {
         {[
           ["Places filled", `${study.filled}/${study.places}`],
           ["Approved & paid", String(study.approved)],
-          ["Needs review", String(review.length)],
+          ["On hold", String(review.length)],
           ["Paid out", `${fmtCkb(paid)} CKB`],
         ].map(([k, v]) => (
           <div key={k} className="panel woven rounded-[22px] p-5">
@@ -179,7 +249,7 @@ export default function StudyManage() {
             <div className="flex rounded-full bg-night p-1 text-sm">
               {(["all", "review"] as const).map((f) => (
                 <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 font-semibold ${filter === f ? "bg-cream text-ink" : "text-cream-dim"}`}>
-                  {f === "all" ? `All (${subs.length})` : `Needs review (${review.length})`}
+                  {f === "all" ? `All (${subs.length})` : `On hold (${review.length})`}
                 </button>
               ))}
             </div>
@@ -232,14 +302,31 @@ export default function StudyManage() {
                       {study.kind === "external" && <p className="mt-3">Code entered: <code className="font-mono text-gold">{s.code}</code></p>}
                       {study.kind === "job" && <p className="mt-3 whitespace-pre-wrap rounded-2xl bg-night/70 p-4">{s.proof}</p>}
                       {s.status === "review" && (
-                        <div className="mt-4 flex gap-2">
+                        <div className="mt-4 flex flex-wrap gap-2">
                           <button onClick={() => void decide(s.id, true)} className="rounded-full bg-gold px-5 py-2.5 font-bold text-ink">
-                            Approve & pay {fmtCkb(study.reward)} CKB
+                            Release {fmtCkb(study.reward)} CKB
                           </button>
                           <button onClick={() => void decide(s.id, false)} className="rounded-full border border-madder/50 px-5 py-2.5 font-semibold text-madder">
                             Reject
                           </button>
                         </div>
+                      )}
+                      {s.report ? (
+                        <p className="mt-4 inline-flex rounded-full bg-madder/10 px-3 py-1.5 text-xs text-madder">
+                          You reported this worker · {REPORT_REASONS[s.report.reason]}
+                        </p>
+                      ) : reporting === s.id ? (
+                        <ReportForm
+                          sub={s}
+                          onDone={() => {
+                            setReporting(null);
+                            void load();
+                          }}
+                        />
+                      ) : (
+                        <button onClick={() => setReporting(s.id)} className="mt-4 block text-xs text-cream-dim underline-offset-4 hover:text-madder hover:underline">
+                          Report this worker
+                        </button>
                       )}
                     </div>
                   )}

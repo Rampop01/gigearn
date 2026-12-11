@@ -118,7 +118,7 @@ export default function PayoutMoment({
         {phase !== "paid" && (
           <div className="rise">
             <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-cream-dim">
-              {phase === "paying" ? "Approved · sending payment" : phase === "waiting" ? "Approved · setting up your wallet" : phase === "review" ? "Held for review" : phase === "rejected" ? "Not approved" : "Checking your submission"}
+              {phase === "paying" ? "Approved · sending payment" : phase === "waiting" ? "Approved · setting up your wallet" : phase === "review" ? "Payment on hold" : phase === "rejected" ? "Not approved" : "Checking your submission"}
             </p>
             <h2 className="mt-2 font-display text-4xl font-extrabold leading-none tracking-tight [font-stretch:85%] sm:text-5xl">
               {phase === "waiting" ? (
@@ -167,7 +167,7 @@ export default function PayoutMoment({
             {(phase === "review" || phase === "rejected" || phase === "error") && (
               <div className={`panel mt-4 rounded-3xl p-6 ${phase === "rejected" ? "border-madder/40" : ""}`}>
                 <p className="text-lg leading-relaxed">{phase === "error" ? error : result?.reason}</p>
-                {phase === "review" && <p className="mt-3 text-sm text-cream-dim">You&apos;ll find it under “Waiting for review”. Payment is automatic once approved.</p>}
+                {phase === "review" && <p className="mt-3 text-sm text-cream-dim">You&apos;ll find it under “On hold” on your Earn page. If the researcher releases it, you&apos;re paid automatically.</p>}
                 <button onClick={() => onDone(null)} className="mt-6 w-full rounded-full bg-gold py-4 font-bold text-ink">
                   Back to projects
                 </button>

@@ -17,7 +17,10 @@ type Ctx = {
   minutes: number;
   durationSec: number;
   reviewMode: "auto" | "manual";
+  onFail: "hold" | "reject";
   approvedCount: number;
+  /** How many different researchers have reported this worker (reports that still count). */
+  reportedBy: number;
   questions?: Question[];
   answers?: Record<string, string | number>;
   code?: string;
@@ -96,10 +99,16 @@ export function verify(c: Ctx): Verdict {
     checks.push({ key: "ai", label: "AI", status: "pass", detail: "nothing written to read" });
   }
 
-  // 4. Trust
+  // 4. Trust: a worker researchers have reported always gets a human look
   const trusted = c.approvedCount >= THRESHOLDS.trustedAfter;
-  checks.push({ key: "trust", label: "Trust", status: "pass", detail: trusted ? "Trusted worker" : "New worker" });
+  checks.push(
+    c.reportedBy >= 2
+      ? { key: "trust", label: "Trust", status: "flag", detail: `reported by ${c.reportedBy} researcher${c.reportedBy > 1 ? "s" : ""}` }
+      : { key: "trust", label: "Trust", status: "pass", detail: trusted ? "Trusted worker" : "New worker" },
+  );
 
+  // A failed check holds the payment for the researcher to release or reject, unless they chose
+  // automatic rejection for this project. Either way the worker sees exactly why.
   const failed = checks.find((x) => x.status === "fail");
   if (failed) {
     const why: Record<string, string> = {
@@ -107,7 +116,9 @@ export function verify(c: Ctx): Verdict {
       gold: "An attention-check question was answered incorrectly.",
       rules: "The submitted proof doesn't meet the task's requirements.",
     };
-    return { status: "rejected", checks, reason: why[failed.key] ?? "This submission did not pass verification." };
+    const base = why[failed.key] ?? "This submission did not pass verification.";
+    if (c.onFail === "reject") return { status: "rejected", checks, reason: base };
+    return { status: "review", checks, reason: `${base} Your payment is on hold while the researcher takes a look. They can still release it.` };
   }
   if (c.reviewMode === "manual") {
     return { status: "review", checks, reason: "The requester reviews every submission for this project. You'll be paid the moment it's approved." };

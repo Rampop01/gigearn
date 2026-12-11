@@ -1,6 +1,6 @@
 import "server-only";
 import { ccc } from "@ckb-ccc/core";
-import { db } from "./db";
+import { get, run } from "./db";
 import { getStudy } from "./studies";
 import { treasuryAddress } from "@/lib/fiber/treasury";
 import { budgetOf } from "@/lib/types";
@@ -30,7 +30,7 @@ export function fundingShannons(id: string, total: number): bigint {
 const client = () => new ccc.ClientPublicTestnet({ url: process.env.CKB_RPC_URL || undefined });
 
 export async function fundingRequest(owner: string, id: string) {
-  const s = getStudy(id);
+  const s = await getStudy(id);
   if (!s || s.owner !== owner) throw new Error("Not found");
   const b = budgetOf(s.reward, s.places);
   const exact = ccc.fixedPointToString(fundingShannons(s.id, b.total));
@@ -40,11 +40,11 @@ export async function fundingRequest(owner: string, id: string) {
 export type FundingResult = { state: "funded" } | { state: "waiting"; detail: string };
 
 export async function checkFunding(owner: string, id: string, txHash: string): Promise<FundingResult> {
-  const s = getStudy(id);
+  const s = await getStudy(id);
   if (!s || s.owner !== owner) throw new Error("Not found");
   if (s.funded) return { state: "funded" };
   if (!/^0x[0-9a-f]{64}$/.test(txHash)) throw new Error("That doesn't look like a transaction ID (0x followed by 64 characters)");
-  const used = db().prepare("SELECT id FROM studies WHERE fund_tx = ?").get(txHash) as { id: string } | undefined;
+  const used = await get<{ id: string }>("SELECT id FROM studies WHERE fund_tx = ?", txHash);
   if (used) throw new Error(`That payment already funded ${used.id}`);
 
   const c = client();
@@ -75,10 +75,15 @@ export async function checkFunding(owner: string, id: string, txHash: string): P
   const from = ccc.Address.fromScript(payer, c).toString();
 
   try {
-    const r = db()
-      .prepare("UPDATE studies SET status = 'live', funded = 1, fund_tx = ?, fund_ckb = ?, fund_from = ?, funded_at = ? WHERE id = ? AND funded = 0")
-      .run(txHash, Number(paid) / 1e8, from, Date.now(), s.id);
-    if (r.changes !== 1) return { state: "funded" };
+    const r = await run(
+      "UPDATE studies SET status = 'live', funded = 1, fund_tx = ?, fund_ckb = ?, fund_from = ?, funded_at = ? WHERE id = ? AND funded = 0",
+      txHash,
+      Number(paid) / 1e8,
+      from,
+      Date.now(),
+      s.id,
+    );
+    if (r !== 1) return { state: "funded" };
   } catch {
     throw new Error("That payment already funded another project");
   }

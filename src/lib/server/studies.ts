@@ -1,7 +1,7 @@
 import "server-only";
-import { db, newCompletionCode, newId, newStudyId } from "./db";
+import { all, get, newCompletionCode, newId, newStudyId, run } from "./db";
 import { verify } from "./verify";
-import type { Check, Payout, Question, Study, StudyKind, StudyPrivate, Submission } from "@/lib/types";
+import { REPORT_REASONS, type Check, type Payout, type Question, type ReportReason, type Study, type StudyKind, type StudyPrivate, type Submission } from "@/lib/types";
 
 type Row = Record<string, unknown>;
 
@@ -27,6 +27,7 @@ function toStudy(r: Row): StudyPrivate {
     deliverable: (r.deliverable as Study["deliverable"]) ?? undefined,
     criteria: (r.criteria as string) ?? undefined,
     reviewMode: r.review_mode as Study["reviewMode"],
+    onFail: (r.on_fail as Study["onFail"]) ?? "hold",
     status: r.status as Study["status"],
     funded: !!r.funded,
     fundTx: (r.fund_tx as string) ?? undefined,
@@ -49,21 +50,41 @@ export function publicStudy(s: StudyPrivate): Study {
 }
 
 const COUNTS = `
-  (SELECT COUNT(*) FROM submissions x WHERE x.study_id = s.id AND x.status != 'started') AS filled,
+  (SELECT COUNT(*) FROM submissions x WHERE x.study_id = s.id AND x.status IN ('approved', 'review')) AS filled,
   (SELECT COUNT(*) FROM submissions x WHERE x.study_id = s.id AND x.status = 'approved') AS approved`;
 
-export function listLive(): Study[] {
-  const rows = db().prepare(`SELECT s.*, ${COUNTS} FROM studies s WHERE s.status = 'live' ORDER BY s.created_at DESC`).all() as Row[];
-  return rows.map(toStudy).map(publicStudy);
+/** Shown to workers once a researcher has decided this many submissions. */
+const RATE_AFTER = 5;
+
+/** Share of decided submissions a researcher approved, across all their projects (null until there are enough). */
+async function approvalRate(owner: string): Promise<number | null> {
+  const r = await get<{ ok: number; decided: number }>(
+    `SELECT COUNT(*) FILTER (WHERE x.status = 'approved') AS ok,
+            COUNT(*) FILTER (WHERE x.status IN ('approved', 'rejected')) AS decided
+     FROM submissions x JOIN studies s ON s.id = x.study_id WHERE s.owner = ?`,
+    owner,
+  );
+  return r && r.decided >= RATE_AFTER ? Math.round((r.ok / r.decided) * 100) : null;
 }
 
-export function listOwned(owner: string): StudyPrivate[] {
-  const rows = db().prepare(`SELECT s.*, ${COUNTS} FROM studies s WHERE s.owner = ? ORDER BY s.created_at DESC`).all(owner) as Row[];
+export async function listLive(): Promise<Study[]> {
+  const rows = await all(`SELECT s.*, ${COUNTS} FROM studies s WHERE s.status = 'live' ORDER BY s.created_at DESC`);
+  const rates = new Map<string, number | null>();
+  const out: Study[] = [];
+  for (const st of rows.map(toStudy)) {
+    if (!rates.has(st.owner)) rates.set(st.owner, await approvalRate(st.owner));
+    out.push({ ...publicStudy(st), approvalRate: rates.get(st.owner) ?? undefined });
+  }
+  return out;
+}
+
+export async function listOwned(owner: string): Promise<StudyPrivate[]> {
+  const rows = await all(`SELECT s.*, ${COUNTS} FROM studies s WHERE s.owner = ? ORDER BY s.created_at DESC`, owner);
   return rows.map(toStudy);
 }
 
-export function getStudy(id: string): StudyPrivate | null {
-  const r = db().prepare(`SELECT s.*, ${COUNTS} FROM studies s WHERE s.id = ?`).get(id.toUpperCase()) as Row | undefined;
+export async function getStudy(id: string): Promise<StudyPrivate | null> {
+  const r = await get(`SELECT s.*, ${COUNTS} FROM studies s WHERE s.id = ?`, id.toUpperCase());
   return r ? toStudy(r) : null;
 }
 
@@ -82,46 +103,45 @@ export type NewStudy = {
   deliverable?: "text" | "link" | "image";
   criteria?: string;
   reviewMode: "auto" | "manual";
+  onFail?: "hold" | "reject";
 };
 
-export function createStudy(owner: string, s: NewStudy): StudyPrivate {
+export async function createStudy(owner: string, s: NewStudy): Promise<StudyPrivate> {
   const id = newStudyId();
-  const count = (db().prepare("SELECT COUNT(*) AS n FROM studies").get() as { n: number }).n;
-  db()
-    .prepare(
-      `INSERT INTO studies (id, owner, kind, title, org, summary, tag, dye, reward, places, minutes, questions, external_url,
-        completion_code, brief, deliverable, criteria, review_mode, status, funded, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0, ?)`,
-    )
-    .run(
-      id,
-      owner,
-      s.kind,
-      s.title,
-      s.org,
-      s.summary,
-      s.tag ?? "",
-      DYES[count % DYES.length],
-      s.reward,
-      s.places,
-      s.minutes,
-      s.questions ? JSON.stringify(s.questions) : null,
-      s.externalUrl ?? null,
-      s.kind === "external" ? newCompletionCode() : null,
-      s.brief ?? null,
-      s.deliverable ?? null,
-      s.criteria ?? null,
-      s.reviewMode,
-      Date.now(),
-    );
-  return getStudy(id)!;
+  const count = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM studies"))?.n ?? 0;
+  await run(
+    `INSERT INTO studies (id, owner, kind, title, org, summary, tag, dye, reward, places, minutes, questions, external_url,
+      completion_code, brief, deliverable, criteria, review_mode, on_fail, status, funded, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0, ?)`,
+    id,
+    owner,
+    s.kind,
+    s.title,
+    s.org,
+    s.summary,
+    s.tag ?? "",
+    DYES[count % DYES.length],
+    s.reward,
+    s.places,
+    s.minutes,
+    s.questions ? JSON.stringify(s.questions) : null,
+    s.externalUrl ?? null,
+    s.kind === "external" ? newCompletionCode() : null,
+    s.brief ?? null,
+    s.deliverable ?? null,
+    s.criteria ?? null,
+    s.reviewMode,
+    s.onFail === "reject" ? "reject" : "hold",
+    Date.now(),
+  );
+  return (await getStudy(id))!;
 }
 
-export function setStudyStatus(owner: string, id: string, status: "live" | "closed") {
-  const s = getStudy(id);
+export async function setStudyStatus(owner: string, id: string, status: "live" | "closed") {
+  const s = await getStudy(id);
   if (!s || s.owner !== owner) throw new Error("Not found");
   if (status === "live" && !s.funded) throw new Error("Fund the project to publish it");
-  db().prepare("UPDATE studies SET status = ? WHERE id = ?").run(status, s.id);
+  await run("UPDATE studies SET status = ? WHERE id = ?", status, s.id);
 }
 
 // ---------------------------------------------------------------- submissions
@@ -142,35 +162,129 @@ function toSubmission(r: Row): Submission {
   };
 }
 
-/** Record that a worker started (or opened the external link). Idempotent. */
-export function startSubmission(studyId: string, worker: string): Submission {
-  const s = getStudy(studyId);
-  if (!s || s.status !== "live") throw new Error("This project is not open");
-  const existing = db().prepare("SELECT * FROM submissions WHERE study_id = ? AND worker = ?").get(s.id, worker) as Row | undefined;
-  if (existing) return toSubmission(existing);
-  if (s.filled >= s.places) throw new Error("All places are taken");
-  const id = newId("sub");
-  db()
-    .prepare("INSERT INTO submissions (id, study_id, worker, status, checks, started_at) VALUES (?, ?, ?, 'started', '[]', ?)")
-    .run(id, s.id, worker, Date.now());
-  return toSubmission(db().prepare("SELECT * FROM submissions WHERE id = ?").get(id) as Row);
+const submissionById = async (id: string) => {
+  const r = await get("SELECT * FROM submissions WHERE id = ?", id);
+  return r ? toSubmission(r) : undefined;
+};
+
+// ---------------------------------------------------------------- reports
+
+/** After reports from this many different researchers, a worker can't start new projects. */
+export const PAUSE_AFTER_REPORTS = 3;
+/** Reported by this many different researchers: their work is held everywhere. */
+export const FLAG_AFTER_REPORTS = 2;
+/** A report stops counting once the worker has this many approved submissions since it. */
+const REPORT_FADES_AFTER = 5;
+const PAUSE_DAYS = 14;
+
+/** Reports that still count: one per researcher, dropping any the worker has since worked past. */
+async function activeReports(worker: string): Promise<{ owner: string; created_at: number }[]> {
+  return all<{ owner: string; created_at: number }>(
+    `SELECT r.owner, MAX(r.created_at) AS created_at FROM reports r WHERE r.worker = ? GROUP BY r.owner
+     HAVING (SELECT COUNT(*) FROM payouts p WHERE p.worker = ? AND p.created_at > MAX(r.created_at)) < ?`,
+    worker,
+    worker,
+    REPORT_FADES_AFTER,
+  );
 }
 
-function approvedCount(worker: string) {
-  return (db().prepare("SELECT COUNT(*) AS n FROM payouts WHERE worker = ?").get(worker) as { n: number }).n;
+/** How many different researchers have reported this worker (reports that still count). */
+export async function reportedBy(worker: string): Promise<number> {
+  return (await activeReports(worker)).length;
+}
+
+/** When a paused worker can start projects again, or null if they aren't paused. */
+async function pausedUntil(worker: string): Promise<number | null> {
+  const active = await activeReports(worker);
+  if (active.length < PAUSE_AFTER_REPORTS) return null;
+  const until = Math.max(...active.map((r) => r.created_at)) + PAUSE_DAYS * 86_400_000;
+  return until > Date.now() ? until : null;
+}
+
+async function reportedByOwner(worker: string, owner: string): Promise<boolean> {
+  return !!(await get("SELECT 1 FROM reports WHERE worker = ? AND owner = ?", worker, owner));
+}
+
+/**
+ * A researcher reports the worker behind one of their submissions. If it's still held, it's
+ * rejected with the report as the reason. A payment already sent over Fiber can't be pulled back.
+ */
+export async function reportWorker(owner: string, submissionId: string, reason: ReportReason, note?: string): Promise<Submission> {
+  const sub = await submissionById(submissionId);
+  if (!sub) throw new Error("Not found");
+  const study = await getStudy(sub.studyId);
+  if (!study || study.owner !== owner) throw new Error("Not found");
+  if (!(reason in REPORT_REASONS)) throw new Error("Pick a reason");
+  await run(
+    `INSERT INTO reports (id, submission_id, worker, owner, study_id, reason, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (submission_id) DO NOTHING`,
+    newId("rep"),
+    sub.id,
+    sub.worker,
+    owner,
+    study.id,
+    reason,
+    note?.trim() || null,
+    Date.now(),
+  );
+  if (sub.status === "review") {
+    const why = `Rejected and reported by the researcher: ${REPORT_REASONS[reason].toLowerCase()}.${note?.trim() ? ` ${note.trim()}` : ""}`;
+    await run("UPDATE submissions SET status = 'rejected', reason = ? WHERE id = ? AND status = 'review'", why, sub.id);
+  }
+  return withExtras((await submissionById(sub.id))!);
+}
+
+async function reportFor(submissionId: string): Promise<Submission["report"]> {
+  const r = await get<{ reason: ReportReason; note: string | null }>("SELECT reason, note FROM reports WHERE submission_id = ?", submissionId);
+  return r ? { reason: r.reason, note: r.note ?? undefined } : undefined;
+}
+
+async function withExtras(s: Submission): Promise<Submission> {
+  return { ...s, payout: await getPayoutFor(s.id), report: await reportFor(s.id) };
+}
+
+/** Record that a worker started (or opened the external link). Idempotent. */
+export async function startSubmission(studyId: string, worker: string): Promise<Submission> {
+  const s = await getStudy(studyId);
+  if (!s || s.status !== "live") throw new Error("This project is not open");
+  const existing = await get("SELECT * FROM submissions WHERE study_id = ? AND worker = ?", s.id, worker);
+  if (existing) return toSubmission(existing);
+  const paused = await pausedUntil(worker);
+  if (paused) {
+    const day = new Date(paused).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+    throw new Error(`Your account is paused until ${day} because ${PAUSE_AFTER_REPORTS} researchers reported your work. You can start new projects again after that.`);
+  }
+  if (await reportedByOwner(worker, s.owner)) throw new Error("This researcher isn't accepting your submissions.");
+  if (s.filled >= s.places) throw new Error("All places are taken");
+  const id = newId("sub");
+  // two taps at once: the unique (study, worker) pair keeps one, and both get it back
+  await run(
+    "INSERT INTO submissions (id, study_id, worker, status, checks, started_at) VALUES (?, ?, ?, 'started', '[]', ?) ON CONFLICT (study_id, worker) DO NOTHING",
+    id,
+    s.id,
+    worker,
+    Date.now(),
+  );
+  return toSubmission((await get("SELECT * FROM submissions WHERE study_id = ? AND worker = ?", s.id, worker))!);
+}
+
+async function approvedCount(worker: string) {
+  return (await get<{ n: number }>("SELECT COUNT(*) AS n FROM payouts WHERE worker = ?", worker))?.n ?? 0;
 }
 
 /** Queue the payout for an approved submission. payQueued() (payouts.ts) sends it over Fiber. */
-function payout(sub: Submission, study: StudyPrivate): Payout {
-  const existing = db().prepare("SELECT * FROM payouts WHERE submission_id = ?").get(sub.id) as Row | undefined;
-  if (existing) return toPayout(existing);
-  const id = newId("pay");
-  db()
-    .prepare(
-      "INSERT INTO payouts (id, submission_id, worker, study_id, amount, status, simulated, created_at) VALUES (?, ?, ?, ?, ?, 'queued', 0, ?)",
-    )
-    .run(id, sub.id, sub.worker, study.id, study.reward, Date.now());
-  return toPayout(db().prepare("SELECT * FROM payouts WHERE id = ?").get(id) as Row);
+async function payout(sub: Submission, study: StudyPrivate): Promise<Payout> {
+  await run(
+    `INSERT INTO payouts (id, submission_id, worker, study_id, amount, status, simulated, created_at) VALUES (?, ?, ?, ?, ?, 'queued', 0, ?)
+     ON CONFLICT (submission_id) DO NOTHING`,
+    newId("pay"),
+    sub.id,
+    sub.worker,
+    study.id,
+    study.reward,
+    Date.now(),
+  );
+  return (await getPayoutFor(sub.id))!;
 }
 
 function toPayout(r: Row): Payout {
@@ -190,22 +304,24 @@ function toPayout(r: Row): Payout {
   };
 }
 
-export function submit(
+export async function submit(
   studyId: string,
   worker: string,
   input: { answers?: Record<string, string | number>; code?: string; proof?: string },
-): Submission {
-  const study = getStudy(studyId);
+): Promise<Submission> {
+  const study = await getStudy(studyId);
   if (!study) throw new Error("Not found");
-  const sub = startSubmission(study.id, worker);
-  if (sub.status !== "started") return { ...sub, payout: getPayoutFor(sub.id) };
+  const sub = await startSubmission(study.id, worker);
+  if (sub.status !== "started") return { ...sub, payout: await getPayoutFor(sub.id) };
   const now = Date.now();
   const verdict = verify({
     kind: study.kind,
     minutes: study.minutes,
     durationSec: (now - sub.startedAt) / 1000,
     reviewMode: study.reviewMode,
-    approvedCount: approvedCount(worker),
+    onFail: study.onFail,
+    approvedCount: await approvedCount(worker),
+    reportedBy: await reportedBy(worker),
     questions: study.questions,
     answers: input.answers,
     code: input.code,
@@ -213,59 +329,70 @@ export function submit(
     proof: input.proof,
     deliverable: study.deliverable,
   });
-  db()
-    .prepare("UPDATE submissions SET status = ?, answers = ?, code = ?, proof = ?, checks = ?, reason = ?, submitted_at = ? WHERE id = ?")
-    .run(verdict.status, input.answers ? JSON.stringify(input.answers) : null, input.code ?? null, input.proof ?? null, JSON.stringify(verdict.checks), verdict.reason, now, sub.id);
-  const updated = toSubmission(db().prepare("SELECT * FROM submissions WHERE id = ?").get(sub.id) as Row);
-  return verdict.status === "approved" ? { ...updated, payout: payout(updated, study) } : updated;
+  // only the first submit counts: a double tap finds the row already moved on from 'started'
+  const changed = await run(
+    "UPDATE submissions SET status = ?, answers = ?, code = ?, proof = ?, checks = ?, reason = ?, submitted_at = ? WHERE id = ? AND status = 'started'",
+    verdict.status,
+    input.answers ? JSON.stringify(input.answers) : null,
+    input.code ?? null,
+    input.proof ?? null,
+    JSON.stringify(verdict.checks),
+    verdict.reason,
+    now,
+    sub.id,
+  );
+  const updated = (await submissionById(sub.id))!;
+  if (changed === 1 && verdict.status === "approved") return { ...updated, payout: await payout(updated, study) };
+  return { ...updated, payout: await getPayoutFor(updated.id) };
 }
 
-export function getPayoutFor(submissionId: string): Payout | undefined {
-  const r = db().prepare("SELECT * FROM payouts WHERE submission_id = ?").get(submissionId) as Row | undefined;
+export async function getPayoutFor(submissionId: string): Promise<Payout | undefined> {
+  const r = await get("SELECT * FROM payouts WHERE submission_id = ?", submissionId);
   return r ? toPayout(r) : undefined;
 }
 
-export function mySubmission(studyId: string, worker: string): Submission | null {
-  const r = db().prepare("SELECT * FROM submissions WHERE study_id = ? AND worker = ?").get(studyId.toUpperCase(), worker) as Row | undefined;
+export async function mySubmission(studyId: string, worker: string): Promise<Submission | null> {
+  const r = await get("SELECT * FROM submissions WHERE study_id = ? AND worker = ?", studyId.toUpperCase(), worker);
   if (!r) return null;
   const s = toSubmission(r);
-  return { ...s, payout: getPayoutFor(s.id) };
+  return { ...s, payout: await getPayoutFor(s.id) };
 }
 
-export function listSubmissions(owner: string, studyId: string): Submission[] {
-  const study = getStudy(studyId);
+export async function listSubmissions(owner: string, studyId: string): Promise<Submission[]> {
+  const study = await getStudy(studyId);
   if (!study || study.owner !== owner) throw new Error("Not found");
-  const rows = db().prepare("SELECT * FROM submissions WHERE study_id = ? AND status != 'started' ORDER BY submitted_at DESC").all(study.id) as Row[];
-  return rows.map(toSubmission).map((s) => ({ ...s, payout: getPayoutFor(s.id) }));
+  const rows = await all("SELECT * FROM submissions WHERE study_id = ? AND status != 'started' ORDER BY submitted_at DESC", study.id);
+  return Promise.all(rows.map(toSubmission).map(withExtras));
 }
 
 /** Requester decision on a held submission. Approving pays the worker. */
-export function decide(owner: string, submissionId: string, approve: boolean, reason?: string): Submission {
-  const r = db().prepare("SELECT * FROM submissions WHERE id = ?").get(submissionId) as Row | undefined;
-  if (!r) throw new Error("Not found");
-  const sub = toSubmission(r);
-  const study = getStudy(sub.studyId);
+export async function decide(owner: string, submissionId: string, approve: boolean, reason?: string): Promise<Submission> {
+  const sub = await submissionById(submissionId);
+  if (!sub) throw new Error("Not found");
+  const study = await getStudy(sub.studyId);
   if (!study || study.owner !== owner) throw new Error("Not found");
-  if (sub.status !== "review") return { ...sub, payout: getPayoutFor(sub.id) };
+  if (sub.status !== "review") return { ...sub, payout: await getPayoutFor(sub.id) };
+  if (!approve && (reason?.trim().length ?? 0) < 5) throw new Error("Tell the worker why you're rejecting it");
   const status = approve ? "approved" : "rejected";
-  const why = approve ? "Approved by the requester." : reason?.trim() || "Rejected by the requester.";
-  db().prepare("UPDATE submissions SET status = ?, reason = ? WHERE id = ?").run(status, why, sub.id);
-  const updated = { ...sub, status, reason: why } as Submission;
-  return approve ? { ...updated, payout: payout(updated, study) } : updated;
+  const why = approve ? "Released by the researcher." : reason?.trim() || "Rejected by the researcher.";
+  const changed = await run("UPDATE submissions SET status = ?, reason = ? WHERE id = ? AND status = 'review'", status, why, sub.id);
+  const updated = (await submissionById(sub.id))!;
+  if (changed === 1 && approve) return { ...updated, payout: await payout(updated, study) };
+  return { ...updated, payout: await getPayoutFor(updated.id) };
 }
 
-export function workerPayouts(worker: string): Payout[] {
-  const rows = db()
-    .prepare("SELECT p.*, s.title, s.dye FROM payouts p JOIN studies s ON s.id = p.study_id WHERE p.worker = ? ORDER BY p.created_at DESC")
-    .all(worker) as Row[];
+export async function workerPayouts(worker: string): Promise<Payout[]> {
+  const rows = await all(
+    "SELECT p.*, s.title, s.dye FROM payouts p JOIN studies s ON s.id = p.study_id WHERE p.worker = ? ORDER BY p.created_at DESC",
+    worker,
+  );
   return rows.map(toPayout);
 }
 
-export function workerSubmissions(worker: string): (Submission & { studyTitle: string; dye: string; reward: number })[] {
-  const rows = db()
-    .prepare(
-      "SELECT x.*, s.title AS study_title, s.dye AS study_dye, s.reward AS study_reward FROM submissions x JOIN studies s ON s.id = x.study_id WHERE x.worker = ? AND x.status != 'started' ORDER BY x.submitted_at DESC",
-    )
-    .all(worker) as Row[];
+export async function workerSubmissions(worker: string): Promise<(Submission & { studyTitle: string; dye: string; reward: number })[]> {
+  const rows = await all(
+    "SELECT x.*, s.title AS study_title, s.dye AS study_dye, s.reward AS study_reward FROM submissions x JOIN studies s ON s.id = x.study_id WHERE x.worker = ? AND x.status != 'started' ORDER BY x.submitted_at DESC",
+    worker,
+  );
   return rows.map((r) => ({ ...toSubmission(r), studyTitle: r.study_title as string, dye: r.study_dye as string, reward: r.study_reward as number }));
 }

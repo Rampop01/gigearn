@@ -13,10 +13,10 @@ export async function POST(req: Request) {
   const b = await body<{ pubkey?: string; address?: string }>(req);
   if (!b?.pubkey || !b.address) return bad("pubkey and address required");
   try {
-    registerWallet(me, b.pubkey, b.address);
+    await registerWallet(me, b.pubkey, b.address);
     await payQueued(me);
     const state = await advance(me, 0);
-    return Response.json({ ...state, owed: owed(me), payouts: workerPayouts(me) });
+    return Response.json({ ...state, owed: await owed(me), payouts: await workerPayouts(me) });
   } catch (e) {
     return bad((e as Error).message, 502);
   }

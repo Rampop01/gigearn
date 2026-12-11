@@ -45,6 +45,7 @@ export default function NewProject() {
   const [places, setPlaces] = useState(50);
   const [minutes, setMinutes] = useState(5);
   const [reviewMode, setReviewMode] = useState<"auto" | "manual">("auto");
+  const [onFail, setOnFail] = useState<"hold" | "reject">("hold");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -65,7 +66,7 @@ export default function NewProject() {
     setErr("");
     try {
       const { study } = await api<{ study: StudyPrivate }>("/api/studies", {
-        body: { kind, title, org, summary, reward, places, minutes, questions, externalUrl, brief, deliverable, criteria, reviewMode, tag: KINDS.find((k) => k.kind === kind)!.examples.split(" · ")[0] },
+        body: { kind, title, org, summary, reward, places, minutes, questions, externalUrl, brief, deliverable, criteria, reviewMode, onFail, tag: KINDS.find((k) => k.kind === kind)!.examples.split(" · ")[0] },
       });
       // saved as a draft; its page takes the payment and publishes it once the chain confirms
       router.push(`/studio/${study.id}`);
@@ -332,6 +333,27 @@ export default function NewProject() {
                   </div>
                 </div>
               )}
+              <div className="mt-8">
+                <span className="mb-2 block text-sm text-cream-dim">When a submission fails a check…</span>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      ["hold", "Hold the payment for me", "You see why it failed, then release or reject"],
+                      ["reject", "Reject it automatically", "The worker is told why straight away"],
+                    ] as const
+                  ).map(([m, h, d]) => (
+                    <button
+                      key={m}
+                      onClick={() => setOnFail(m)}
+                      className="rounded-2xl border p-4 text-left transition"
+                      style={{ borderColor: onFail === m ? accent : "rgba(244,234,213,.12)", background: onFail === m ? `${accent}14` : "transparent" }}
+                    >
+                      <span className="block font-semibold">{h}</span>
+                      <span className="text-sm text-cream-dim">{d}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
               <Nav back={() => setStep(1)} next={() => setStep(3)} ok={reward > 0 && places > 0 && minutes > 0} />
             </div>
           )}

@@ -5,7 +5,7 @@ import type { Question } from "@/lib/types";
 
 export async function GET() {
   await connection();
-  return Response.json({ studies: listLive() });
+  return Response.json({ studies: await listLive() });
 }
 
 const clean = (s: unknown, max: number) => (typeof s === "string" ? s.trim().slice(0, max) : "");
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
   }
   if (kind === "job" && clean(b.brief, 4000).length < 20) return bad("Describe the task in a few sentences");
 
-  const s = createStudy(owner, {
+  const s = await createStudy(owner, {
     kind,
     title,
     org: clean(b.org, 80) || "Independent researcher",
@@ -63,6 +63,7 @@ export async function POST(req: Request) {
     deliverable: kind === "job" ? (["text", "link", "image"].includes(b.deliverable ?? "") ? b.deliverable : "text") : undefined,
     criteria: clean(b.criteria, 1000) || undefined,
     reviewMode: kind === "job" ? "manual" : b.reviewMode === "manual" ? "manual" : "auto",
+    onFail: b.onFail === "reject" ? "reject" : "hold",
   });
   return Response.json({ study: s });
 }

@@ -8,7 +8,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/studies/[id]/sub
   if (!me) return bad("Missing user", 401);
   const { id } = await ctx.params;
   try {
-    return Response.json({ submissions: listSubmissions(me, id) });
+    return Response.json({ submissions: await listSubmissions(me, id) });
   } catch (e) {
     return bad((e as Error).message, 404);
   }

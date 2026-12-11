@@ -7,5 +7,5 @@ export async function GET(req: Request) {
   await connection();
   const me = uid(req);
   if (!me) return bad("Missing user", 401);
-  return Response.json({ payouts: workerPayouts(me), submissions: workerSubmissions(me) });
+  return Response.json({ payouts: await workerPayouts(me), submissions: await workerSubmissions(me) });
 }

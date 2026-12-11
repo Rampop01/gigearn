@@ -38,9 +38,19 @@ Code is in `src/lib/server/verify.ts`. There are four checks:
 1. **Rules.** Was it finished too fast? This means under 30% of the expected time. Were the answers all the same (straight-lining)? For tasks, is the proof there?
 2. **Gold / code.** The survey's attention check, or the completion code for an external survey.
 3. **AI.** For now this is a simple effort score on written answers, not a model call. It can only flag a submission for review, never reject it.
-4. **Trust.** New workers start untrusted. They become trusted after 3 approved submissions.
+4. **Trust.** New workers start untrusted. They become trusted after 3 approved submissions. A worker reported by 2 or more researchers is flagged.
 
-Any failed check rejects the submission, and the worker sees the reason. A flag sends it to the researcher for review. Task projects always go to review.
+A failed check doesn't reject the work on its own. By default the payment is put **on hold**: the researcher sees which check failed and why, then releases the payment or rejects it with a reason. A researcher can choose "reject automatically" for a project instead. A flag also puts the payment on hold, and task projects are always reviewed by the researcher. In every case the worker sees the reason.
+
+**Reporting.** A researcher can report the worker behind any submission (looks automated, copied answers, fake proof or code, abusive, or other). If the submission is on hold, reporting also rejects it. The rules are kept soft on purpose, so one unfair researcher can't hurt an honest worker everywhere:
+
+- A reported worker can't take that researcher's projects again.
+- Once 2 different researchers have reported them, their work on every project is held for review.
+- After reports from 3 different researchers, they can't start new projects for 14 days.
+- A report stops counting once the worker has 5 approved submissions after it.
+- A payment already sent over Fiber can't be pulled back, and the report screen says so.
+
+**Keeping researchers fair.** Rejecting needs a reason, and the worker sees it. A rejected submission frees its place for the next worker, so its budget stays in the project and rejecting good work saves the researcher nothing. Once a researcher has decided 5 submissions, workers see their approval rate on each project ("Researcher approves 96% of work").
 
 ## How a project is paid for
 
@@ -82,7 +92,7 @@ Hub RPC code is in `src/lib/fiber/hub.ts`. Wallet setup is in `src/lib/server/wa
 
 | | Status |
 |---|---|
-| Projects, IDs, share links, completion codes, submissions, checks, approve/reject, CSV | Working, stored in SQLite |
+| Projects, IDs, share links, completion codes, submissions, checks, approve/reject, CSV | Working, stored in Postgres |
 | Hub node on testnet, browser node connecting to it | Working |
 | Worker wallet setup: starter CKB, one-way channel | Working on testnet |
 | Paying workers when a submission passes or is approved | Working on testnet: keysend from the hub to the worker's browser node, with a queue for workers who are offline |
@@ -95,7 +105,7 @@ Next: refund unused budget when a project closes, and let workers move what they
 
 ## Run it
 
-Needs Node 22.5+ (it uses the built-in `node:sqlite`).
+Needs Node 22+. Data goes in Postgres. Leave `DATABASE_URL` unset and it runs an embedded Postgres (PGlite) in `./data/pg`, so there is nothing to install. Set `DATABASE_URL` to use a real server; the hosted version uses Neon's free tier.
 
 ```bash
 npm install
@@ -106,6 +116,12 @@ npm run dev
 Open http://localhost:3000. Four example projects are created on first run. Projects, submissions and checks work without a Fiber node. Payouts need the hub and the treasury (below); until those are running, approved payouts wait in the queue.
 
 The browser needs `crossOriginIsolated` for the WASM node. `next.config.ts` sends the COOP/COEP headers for this.
+
+### Hosting
+
+The `Dockerfile` builds one container with the app and its Fiber hub (testnet). `deploy/start.sh` writes the hub's keys from env vars, starts `fnn` on localhost, then starts `server.mjs`. That server serves the app and passes WebSocket upgrades to `fnn`, so a worker's browser wallet reaches the hub over `wss://` on the app's own domain. Set `HUB_WS_ADDR` to `/dns4/<your domain>/tcp/443/wss/p2p/<hub peer id>`.
+
+The hosted version runs on Render's free tier with Neon Postgres. Render wipes the container's disk when it restarts, so the hub keeps its keys (and peer ID) but forgets its open channels: workers get a new channel the next time they open GigEarn.
 
 ### Running the Fiber part
 
@@ -130,7 +146,7 @@ The researcher pays the rewards up front, plus a 10% platform fee. Unused budget
 - Researcher funds land in the treasury and payouts come from the hub. They are two wallets, and moving money between them is manual for now.
 - Earnings stay in the worker's channel for now. There is no button yet to close it and move the CKB to another wallet.
 - The wallet lives in one browser. Clearing site data loses the node's keys and whatever is in its channel.
-- There is no login. Your projects and earnings are tied to one browser.
+- There is no login. Your projects and earnings are tied to one browser. This also means a reported worker could start over in a fresh browser. Real sign-in (passkeys) would close that gap.
 - One hub node. Each new worker costs about 170 CKB from the treasury (mostly the node's refundable reserve) plus the hub's 600 CKB in their channel, until it closes. Starter grants are capped at 40 an hour.
 - Testnet only.
 
@@ -141,6 +157,6 @@ src/app/                pages and API routes (/work, /studio, /lab, /api/*)
 src/components/work/    worker screens and the payout moment
 src/components/studio/  researcher screens
 src/components/loom/    the weave graphics (hero, cloth, checks)
-src/lib/server/         SQLite, verification, project logic
+src/lib/server/         Postgres, verification, project logic
 src/lib/fiber/          hub RPC, treasury, testnet config for the WASM node
 ```

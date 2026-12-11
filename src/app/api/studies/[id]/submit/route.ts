@@ -18,14 +18,14 @@ export async function POST(req: Request, ctx: RouteContext<"/api/studies/[id]/su
       : undefined;
   let submission;
   try {
-    submission = submit(id, me, { answers, code: b.code?.slice(0, 40), proof: b.proof?.slice(0, 6000) });
+    submission = await submit(id, me, { answers, code: b.code?.slice(0, 40), proof: b.proof?.slice(0, 6000) });
   } catch (e) {
     return bad((e as Error).message, 409);
   }
   // approved: pay now over Fiber if the worker's wallet is ready, otherwise it stays queued
   if (submission.payout && submission.payout.status !== "succeeded") {
     await payQueued(me).catch((e) => console.error("payout", e));
-    submission = { ...submission, payout: getPayoutFor(submission.id) };
+    submission = { ...submission, payout: await getPayoutFor(submission.id) };
   }
   return Response.json({ submission });
 }

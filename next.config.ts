@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Fiber WASM node packages (per the official Fiber WASM tutorial)
   transpilePackages: ["@fiber-pay/sdk", "@nervosnetwork/fiber-js"],
+  // database drivers load their own files (PGlite's WASM build) at runtime: keep them out of the bundle
+  serverExternalPackages: ["@electric-sql/pglite", "postgres"],
   turbopack: {
     rules: {
       "*.css": {
