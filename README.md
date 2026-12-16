@@ -37,7 +37,7 @@ Code is in `src/lib/server/verify.ts`. There are four checks:
 
 1. **Rules.** Was it finished too fast? This means under 30% of the expected time. Were the answers all the same (straight-lining)? For tasks, is the proof there?
 2. **Gold / code.** The survey's attention check, or the completion code for an external survey.
-3. **AI.** For now this is a simple effort score on written answers, not a model call. It can only flag a submission for review, never reject it.
+3. **AI.** A language model (on Groq) reads each written answer next to its question, or a task's proof next to its brief, and says whether it is genuine, on-topic effort. Gibberish, off-topic text, filler and boilerplate get flagged; short or informal answers in any language pass. It can only flag a submission for review, never reject it. Without `GROQ_API_KEY`, or if the model doesn't answer within 8 seconds, it falls back to a simple effort score. Code: `src/lib/server/ai-review.ts`.
 4. **Trust.** New workers start untrusted. They become trusted after 3 approved submissions. A worker reported by 2 or more researchers is flagged.
 
 A failed check doesn't reject the work on its own. By default the payment is put **on hold**: the researcher sees which check failed and why, then releases the payment or rejects it with a reason. A researcher can choose "reject automatically" for a project instead. A flag also puts the payment on hold, and task projects are always reviewed by the researcher. In every case the worker sees the reason.
@@ -52,7 +52,7 @@ A failed check doesn't reject the work on its own. By default the payment is put
 
 **Keeping researchers fair.** Rejecting needs a reason, and the worker sees it. A rejected submission frees its place for the next worker, so its budget stays in the project and rejecting good work saves the researcher nothing. Once a researcher has decided 5 submissions, workers see their approval rate on each project ("Researcher approves 96% of work").
 
-## How a project is paid for
+## How a project is paid for and refunded
 
 The researcher pays once, up front: the reward for every place plus the 10% fee. The payment is an ordinary on-chain CKB transaction to the GigEarn treasury, made with JoyID (passkey sign-in) or any other CKB wallet.
 
@@ -67,7 +67,9 @@ Only then does the project go live. Each project's exact amount is its budget pl
 
 Why on-chain and not Fiber for this side? A researcher pays once per project, so a one-off on-chain payment is simpler for them than opening a Fiber channel first. Fiber is used where it matters: the many small, instant payouts to workers.
 
-Code: `src/lib/server/funding.ts` and `src/components/studio/FundPanel.tsx`.
+**Refunds.** When the researcher closes a funded project, the reward and fee for every place nobody was paid for go back to the address that paid, from the treasury. Submissions on hold have to be decided first, because they may still need the budget. The refund is claimed in the database before it is sent, so closing twice can't pay it twice; if sending fails, closing again retries it. A refund under 61 CKB can't be sent as a CKB output, and the project page says so.
+
+Code: `src/lib/server/funding.ts`, `closeAndRefund` in `src/lib/server/studies.ts`, and `src/components/studio/FundPanel.tsx`.
 
 ## How Fiber is used
 
@@ -85,8 +87,15 @@ What happens for a worker:
 2. The first time, setup runs on its own. The treasury sends the node its starter CKB, then the hub opens a one-way channel to it with 500 CKB of payout room. This takes a minute or two and shows as "Setting up your wallet" on the Earn page.
 3. When a submission passes, or a researcher approves one, the hub sends the reward over that channel. The receipt shows the payment hash and how long it took.
 4. If the worker's browser is closed at that moment, the payout waits in a queue and is sent the next time they open GigEarn. A payout is never sent twice: once the hub gives it a payment hash, we only check on that payment, and only a payment the hub reports as failed goes back in the queue.
+5. **Cash out.** The "Your wallet" card shows what's in the channel. From 62 CKB, the worker can move it to any CKB address (their JoyID address by default). Their browser node closes the channel, so everything in it lands in the node's own on-chain wallet, then sends the earnings from there to the address. The 100 CKB channel deposit stays behind, so the next channel opens without another grant from the treasury. The minimum is there because a CKB output can't hold less than 61 CKB.
 
-Hub RPC code is in `src/lib/fiber/hub.ts`. Wallet setup is in `src/lib/server/wallet.ts`, the payout queue in `src/lib/server/payouts.ts`, and the browser node in `src/lib/wallet/WalletProvider.tsx`.
+Hub RPC code is in `src/lib/fiber/hub.ts`. Wallet setup is in `src/lib/server/wallet.ts`, the payout queue in `src/lib/server/payouts.ts`, cash-out in `src/lib/server/cashout.ts`, and the browser node (including `cashOut`) in `src/lib/wallet/WalletProvider.tsx`.
+
+## Accounts
+
+You can use GigEarn without signing in: a random ID in your browser keeps your projects and earnings. **Sign in with JoyID** (a passkey: face, fingerprint or screen lock) to keep them on any device. The browser signs a short message with JoyID; the server checks the signature, then asks JoyID's API that the signing key belongs to that address, so every passkey on one JoyID account reaches the same GigEarn account. What you did before signing in on that browser moves to the account. Code: `src/lib/server/auth.ts`.
+
+The Fiber node itself stays in the browser that made it. Signing in on a second device gives that device its own node and channel.
 
 ## Status
 
@@ -97,11 +106,10 @@ Hub RPC code is in `src/lib/fiber/hub.ts`. Wallet setup is in `src/lib/server/wa
 | Worker wallet setup: starter CKB, one-way channel | Working on testnet |
 | Paying workers when a submission passes or is approved | Working on testnet: keysend from the hub to the worker's browser node, with a queue for workers who are offline |
 | Researcher funding a project | Working on testnet: on-chain payment with JoyID or any CKB wallet, checked on-chain before the project goes live |
-| Refunding unused budget when a project closes | Not built yet |
-| AI check | Heuristic only |
-| Accounts | None. A random ID is kept in your browser's localStorage |
-
-Next: refund unused budget when a project closes, and let workers move what they've earned out of the channel to their own wallet.
+| Refunding unused budget when a project closes | Working on testnet: on-chain refund from the treasury to the address that paid |
+| Workers cashing out | Working on testnet: channel close, then an on-chain transfer to the worker's address |
+| AI check | Working: a model on Groq, with the effort score as a fallback |
+| Accounts | Optional sign-in with JoyID; anonymous use still works |
 
 ## Run it
 
@@ -119,9 +127,15 @@ The browser needs `crossOriginIsolated` for the WASM node. `next.config.ts` send
 
 ### Hosting
 
-The `Dockerfile` builds one container with the app and its Fiber hub (testnet). `deploy/start.sh` writes the hub's keys from env vars, starts `fnn` on localhost, then starts `server.mjs`. That server serves the app and passes WebSocket upgrades to `fnn`, so a worker's browser wallet reaches the hub over `wss://` on the app's own domain. Set `HUB_WS_ADDR` to `/dns4/<your domain>/tcp/443/wss/p2p/<hub peer id>`.
+The live version runs on Netlify (Netlify Server) with Neon Postgres, at https://gigearn.netlify.app.
 
-The hosted version runs on Render's free tier with Neon Postgres. Render wipes the container's disk when it restarts, so the hub keeps its keys (and peer ID) but forgets its open channels: workers get a new channel the next time they open GigEarn.
+- `netlify/build.sh` builds the standalone Next.js app and downloads `fnn` v0.10.1 with pinned checksums.
+- `netlify/server/index.mjs` writes the hub's keys from env vars, starts `fnn` and the app, sends pages and API calls to Next.js, and passes WebSocket upgrades to `fnn`. A worker's browser wallet reaches the hub over `wss://` on the app's own domain.
+- The instance's disk is wiped whenever it stops (after 5 idle minutes, and at least every 8 hours). On shutdown the hub's channel store is saved to Postgres, and it is restored on the next start, so channels survive restarts. The saved copy is deleted as soon as it's restored: after a crash the hub starts empty instead of from an out-of-date copy of its channels.
+
+Set `HUB_WS_ADDR` to `/dns4/<your domain>/tcp/443/wss/p2p/<hub peer id>`.
+
+The `Dockerfile` (with `deploy/start.sh` and `server.mjs`) runs the same app and hub as one container on any Docker host. It doesn't save the channel store, so there the hub forgets its channels when the container restarts.
 
 ### Running the Fiber part
 
@@ -142,11 +156,10 @@ The researcher pays the rewards up front, plus a 10% platform fee. Unused budget
 
 ## Known limitations
 
-- Unused budget isn't refunded automatically yet (see Status).
-- Researcher funds land in the treasury and payouts come from the hub. They are two wallets, and moving money between them is manual for now.
-- Earnings stay in the worker's channel for now. There is no button yet to close it and move the CKB to another wallet.
-- The wallet lives in one browser. Clearing site data loses the node's keys and whatever is in its channel.
-- There is no login. Your projects and earnings are tied to one browser. This also means a reported worker could start over in a fresh browser. Real sign-in (passkeys) would close that gap.
+- Researcher funds land in the treasury and payouts come from the hub. When the hub gets too low to open the next channel, the treasury tops it up with 3,000 CKB (at most once every few minutes). Nothing moves money back the other way yet.
+- Cashing out needs at least 62 CKB in the channel (the CKB minimum output is 61 CKB).
+- The Fiber node lives in one browser. Clearing site data loses the node's keys and whatever is in its channel, so cash out before clearing. Signing in keeps your history, not the node.
+- Signing in is optional, so a reported worker who doesn't sign in can still start over in a fresh browser.
 - One hub node. Each new worker costs about 170 CKB from the treasury (mostly the node's refundable reserve) plus the hub's 600 CKB in their channel, until it closes. Starter grants are capped at 40 an hour.
 - Testnet only.
 
@@ -159,4 +172,7 @@ src/components/studio/  researcher screens
 src/components/loom/    the weave graphics (hero, cloth, checks)
 src/lib/server/         Postgres, verification, project logic
 src/lib/fiber/          hub RPC, treasury, testnet config for the WASM node
+src/lib/wallet/         the worker's browser Fiber node, cash-out
+netlify/                Netlify build and server entry (hub + app)
+deploy/, Dockerfile     the same as one Docker container
 ```

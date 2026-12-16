@@ -1,7 +1,7 @@
 import "server-only";
 import { get, run } from "./db";
-import { CKB, abandonChannel, listChannels, onlinePeers, openOneWayChannel, type HubChannel } from "@/lib/fiber/hub";
-import { STARTER_TARGET_CKB, balanceOf, grantStarter } from "@/lib/fiber/treasury";
+import { CKB, abandonChannel, hubAddress, listChannels, onlinePeers, openOneWayChannel, type HubChannel } from "@/lib/fiber/hub";
+import { STARTER_TARGET_CKB, balanceOf, grant, grantStarter } from "@/lib/fiber/treasury";
 import { activeCashout } from "./cashout";
 
 /*
@@ -32,6 +32,30 @@ const HUB_RESERVE_CKB = 100n;
 const NEEDS_ON_CHAIN = STARTER_TARGET_CKB - 10n;
 const STARTER_RETRY_MS = 3 * 60_000;
 const OPEN_TIMEOUT_MS = 8 * 60_000;
+/*
+  Researchers' payments land in the treasury; channels are funded from the hub's own wallet.
+  When the hub is too low to open the next channel, the treasury tops it up (at most once per
+  few minutes, while the last top-up confirms).
+*/
+const HUB_MIN_CKB = 700n; // one channel (600) plus room for fees and change
+const HUB_TOP_UP_CKB = 3000n;
+const TOP_UP_WAIT_MS = 4 * 60_000;
+let lastTopUp = 0;
+
+async function hubCanOpen(): Promise<boolean> {
+  const address = await hubAddress();
+  if ((await balanceOf(address)) >= HUB_MIN_CKB) return true;
+  if (Date.now() - lastTopUp > TOP_UP_WAIT_MS) {
+    lastTopUp = Date.now();
+    const tx = await grant(address, HUB_TOP_UP_CKB).catch((e) => {
+      lastTopUp = 0;
+      throw new Error(`The payout hub is low and the treasury couldn't top it up: ${(e as Error).message}`);
+    });
+    console.log(`hub topped up with ${HUB_TOP_UP_CKB} CKB from the treasury: ${tx}`);
+  }
+  return false;
+}
+
 /** A cap on starter grants so a script can't drain the treasury. */
 const GRANTS_PER_HOUR = 40;
 
@@ -139,7 +163,8 @@ async function step(uid: string, need: number): Promise<WalletState> {
     return state("funding", "Starter CKB sent, waiting for the block to confirm");
   }
 
-  // 4. funded and online: the hub opens the channel
+  // 4. funded and online: the hub opens the channel, once it has the CKB to
+  if (!(await hubCanOpen())) return state("opening", "Topping up the payout hub, one moment");
   await openOneWayChannel(w.pubkey, HUB_RESERVE_CKB + CHANNEL_FLOAT_CKB);
   await setStage(uid, "opening", { opened_at: Date.now() });
   return state("opening", "Opening your payment channel");
