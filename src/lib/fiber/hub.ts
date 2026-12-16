@@ -40,6 +40,14 @@ export async function hubInfo() {
   return hubRpc<{ pubkey: string; channel_count: string; peers_count: string }>("node_info");
 }
 
+/** The hub's own on-chain address (the lock it funds channels from). */
+export async function hubAddress(): Promise<string> {
+  const { ccc } = await import("@ckb-ccc/core");
+  const r = await hubRpc<{ default_funding_lock_script: { code_hash: string; hash_type: "type" | "data" | "data1" | "data2"; args: string } }>("node_info");
+  const s = r.default_funding_lock_script;
+  return ccc.Address.fromScript({ codeHash: s.code_hash, hashType: s.hash_type, args: s.args }, new ccc.ClientPublicTestnet()).toString();
+}
+
 /** The hub's WebSocket address that browser nodes dial. Set HUB_WS_ADDR when the hub is behind a TLS proxy. */
 export function hubWsAddress(peerId: string) {
   return process.env.HUB_WS_ADDR ?? `/ip4/127.0.0.1/tcp/8228/ws/p2p/${peerId}`;
