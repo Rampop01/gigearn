@@ -119,6 +119,9 @@ async function boot() {
     env: { ...process.env, RUST_LOG: process.env.RUST_LOG ?? "info" },
   });
 
+  // Start from a clean copy: Next keeps rendered pages under .next/server/route-cache at run time,
+  // and an old copy left in /tmp would serve pages from an earlier build.
+  await rm(APP, { recursive: true, force: true });
   await cp(join(BUNDLE, "next"), APP, { recursive: true });
   keep("next", process.execPath, ["server.js"], {
     cwd: APP,
