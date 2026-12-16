@@ -7,7 +7,7 @@ import PayoutMoment from "@/components/work/PayoutMoment";
 import Cloth from "@/components/loom/Cloth";
 import { FOOTER_DYES } from "@/lib/weave";
 import { Logo } from "@/components/brand/Logo";
-import { api, fmtCkb, myUid } from "@/lib/client";
+import { api, effectiveUid, fmtCkb, participantCode } from "@/lib/client";
 import { useWallet } from "@/lib/wallet/WalletProvider";
 import { KIND_LABEL, type Question, type Study, type Submission } from "@/lib/types";
 
@@ -239,7 +239,7 @@ function Survey({ study, onStart, onSubmit }: { study: Study; onStart: () => Pro
 function External({ study, sub, onStart, onSubmit }: { study: Study; sub: Submission | null; onStart: () => Promise<Submission>; onSubmit: (code: string) => void }) {
   const [opened, setOpened] = useState(!!sub);
   const [code, setCode] = useState("");
-  const participant = `W-${myUid().slice(2, 8).toUpperCase()}`;
+  const participant = participantCode(effectiveUid());
   const link = study.externalUrl ? `${study.externalUrl}${study.externalUrl.includes("?") ? "&" : "?"}gigearn_id=${participant}` : "#";
 
   return (

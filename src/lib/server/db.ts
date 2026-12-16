@@ -101,6 +101,38 @@ const SCHEMA = `
     note TEXT,
     created_at BIGINT NOT NULL
   );
+  -- refunding unused budget when a funded project closes
+  ALTER TABLE studies ADD COLUMN IF NOT EXISTS refund_ckb DOUBLE PRECISION;
+  ALTER TABLE studies ADD COLUMN IF NOT EXISTS refund_tx TEXT;
+  ALTER TABLE studies ADD COLUMN IF NOT EXISTS refunded_at BIGINT;   -- set when a refund is claimed, before it is sent
+  ALTER TABLE studies ADD COLUMN IF NOT EXISTS refund_note TEXT;
+  -- JoyID sign-in: one account per JoyID address
+  CREATE TABLE IF NOT EXISTS accounts (
+    uid TEXT PRIMARY KEY,                     -- a_ + 24 hex characters
+    address TEXT NOT NULL UNIQUE,
+    created_at BIGINT NOT NULL,
+    seen_at BIGINT NOT NULL
+  );
+  -- anonymous browser ids whose history moved to an account at sign-in
+  CREATE TABLE IF NOT EXISTS adopted (
+    anon TEXT PRIMARY KEY,
+    uid TEXT NOT NULL,
+    at BIGINT NOT NULL
+  );
+  -- a worker moving earnings out of their channel to a CKB address of their own
+  CREATE TABLE IF NOT EXISTS cashouts (
+    id TEXT PRIMARY KEY,
+    uid TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    to_address TEXT NOT NULL,
+    amount DOUBLE PRECISION NOT NULL,         -- CKB sent to to_address
+    status TEXT NOT NULL,                     -- closing | sending | sent | failed
+    close_tx TEXT,                            -- the channel's closing transaction
+    send_tx TEXT,                             -- the transfer to to_address
+    error TEXT,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL
+  );
 `;
 
 // Postgres sends BIGINT and COUNT(*) as int8, which drivers read as strings by default.

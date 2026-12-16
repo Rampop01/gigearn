@@ -1,7 +1,9 @@
 import "server-only";
+import { aiReview } from "./ai-review";
 import { all, get, newCompletionCode, newId, newStudyId, run } from "./db";
 import { verify } from "./verify";
-import { REPORT_REASONS, type Check, type Payout, type Question, type ReportReason, type Study, type StudyKind, type StudyPrivate, type Submission } from "@/lib/types";
+import { grant } from "@/lib/fiber/treasury";
+import { FEE_RATE, MIN_FUNDING_CKB, REPORT_REASONS, type Check, type Payout, type Question, type ReportReason, type Study, type StudyKind, type StudyPrivate, type Submission } from "@/lib/types";
 
 type Row = Record<string, unknown>;
 
@@ -31,6 +33,12 @@ function toStudy(r: Row): StudyPrivate {
     status: r.status as Study["status"],
     funded: !!r.funded,
     fundTx: (r.fund_tx as string) ?? undefined,
+    fundFrom: (r.fund_from as string) ?? undefined,
+    fundCkb: (r.fund_ckb as number) ?? undefined,
+    refund:
+      r.refund_ckb !== null && r.refund_ckb !== undefined
+        ? { ckb: r.refund_ckb as number, tx: (r.refund_tx as string) ?? undefined, note: (r.refund_note as string) ?? undefined, at: (r.refunded_at as number) ?? undefined }
+        : undefined,
     createdAt: r.created_at as number,
     filled: (r.filled as number) ?? 0,
     approved: (r.approved as number) ?? 0,
@@ -39,9 +47,12 @@ function toStudy(r: Row): StudyPrivate {
 
 /** Strip owner-only fields and gold answers before sending a study to workers. */
 export function publicStudy(s: StudyPrivate): Study {
-  const { completionCode, owner, fundTx, ...rest } = s;
+  const { completionCode, owner, fundTx, fundFrom, fundCkb, refund, ...rest } = s;
   void completionCode;
   void owner;
+  void fundFrom;
+  void fundCkb;
+  void refund;
   void fundTx;
   return {
     ...rest,
@@ -140,8 +151,44 @@ export async function createStudy(owner: string, s: NewStudy): Promise<StudyPriv
 export async function setStudyStatus(owner: string, id: string, status: "live" | "closed") {
   const s = await getStudy(id);
   if (!s || s.owner !== owner) throw new Error("Not found");
-  if (status === "live" && !s.funded) throw new Error("Fund the project to publish it");
-  await run("UPDATE studies SET status = ? WHERE id = ?", status, s.id);
+  if (status === "closed") return closeAndRefund(s);
+  if (!s.funded) throw new Error("Fund the project to publish it");
+  if (s.refund) throw new Error("This project's unused budget was refunded. Create a new project to run it again");
+  await run("UPDATE studies SET status = 'live' WHERE id = ?", s.id);
+}
+
+/*
+  Closing a funded project sends back what wasn't used: the reward and fee for every place
+  nobody was paid for, from the treasury to the address that paid for the project. Submissions
+  on hold may still need the budget, so they are decided first. The refund is claimed in the
+  database before it is sent, so closing twice can't send it twice; if sending fails the claim
+  is released and closing again retries it.
+*/
+async function closeAndRefund(s: StudyPrivate) {
+  const n = await get<{ review: number; approved: number }>(
+    "SELECT COUNT(*) FILTER (WHERE status = 'review') AS review, COUNT(*) FILTER (WHERE status = 'approved') AS approved FROM submissions WHERE study_id = ?",
+    s.id,
+  );
+  if (n?.review) throw new Error(`Decide the ${n.review} submission${n.review > 1 ? "s" : ""} on hold first. ${n.review > 1 ? "They" : "It"} may still need the budget`);
+  await run("UPDATE studies SET status = 'closed' WHERE id = ?", s.id);
+  if (!s.funded || !s.fundFrom || s.refund?.tx) return;
+
+  const unused = Math.max(0, s.places - (n?.approved ?? 0));
+  const ckb = Math.min(s.fundCkb ?? Infinity, Math.round(unused * s.reward * (1 + FEE_RATE) * 100) / 100);
+  if (ckb <= 0) return;
+  const claimed = await run("UPDATE studies SET refunded_at = ?, refund_ckb = ?, refund_note = NULL WHERE id = ? AND refunded_at IS NULL", Date.now(), ckb, s.id);
+  if (claimed !== 1) return;
+  if (ckb < MIN_FUNDING_CKB) {
+    await run("UPDATE studies SET refund_note = ? WHERE id = ?", `Too small to send on CKB: a transfer needs at least ${MIN_FUNDING_CKB} CKB`, s.id);
+    return;
+  }
+  try {
+    const tx = await grant(s.fundFrom, ckb.toFixed(2));
+    await run("UPDATE studies SET refund_tx = ? WHERE id = ?", tx, s.id);
+  } catch (e) {
+    await run("UPDATE studies SET refunded_at = NULL, refund_note = ? WHERE id = ?", `Refund didn't send: ${(e as Error).message}`.slice(0, 300), s.id);
+    throw new Error("The project is closed, but the refund didn't send. Close it again to retry");
+  }
 }
 
 // ---------------------------------------------------------------- submissions
@@ -304,6 +351,16 @@ function toPayout(r: Row): Payout {
   };
 }
 
+/** What the AI check reads: each written answer with its question, or a task's proof with its brief. */
+function writtenItems(study: Study, input: { answers?: Record<string, string | number>; proof?: string }) {
+  if (study.kind === "job") {
+    if (study.deliverable === "link") return [];
+    return [{ asked: [study.brief, study.criteria && `What counts as done: ${study.criteria}`].filter(Boolean).join("\n"), answer: input.proof ?? "" }];
+  }
+  if (study.kind !== "survey") return [];
+  return (study.questions ?? []).filter((q) => q.type === "text").map((q) => ({ asked: q.text, answer: String(input.answers?.[q.id] ?? "") }));
+}
+
 export async function submit(
   studyId: string,
   worker: string,
@@ -313,6 +370,7 @@ export async function submit(
   if (!study) throw new Error("Not found");
   const sub = await startSubmission(study.id, worker);
   if (sub.status !== "started") return { ...sub, payout: await getPayoutFor(sub.id) };
+  const ai = await aiReview({ title: study.title, items: writtenItems(study, input) });
   const now = Date.now();
   const verdict = verify({
     kind: study.kind,
@@ -328,6 +386,7 @@ export async function submit(
     expectedCode: study.completionCode,
     proof: input.proof,
     deliverable: study.deliverable,
+    ai,
   });
   // only the first submit counts: a double tap finds the row already moved on from 'started'
   const changed = await run(

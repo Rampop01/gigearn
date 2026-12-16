@@ -9,6 +9,7 @@ import { api, fmtCkb } from "@/lib/client";
 import { useMedia } from "@/lib/useMedia";
 import { useWallet } from "@/lib/wallet/WalletProvider";
 import WalletChip from "./WalletChip";
+import CashOut from "./CashOut";
 import { FOOTER_DYES } from "@/lib/weave";
 import { KIND_LABEL, type Payout, type Study, type Submission } from "@/lib/types";
 
@@ -131,6 +132,8 @@ export default function WorkHome() {
           </div>
         </div>
       </section>
+
+      <CashOut />
 
       <div className="mt-10 lg:mt-12">
         <div>

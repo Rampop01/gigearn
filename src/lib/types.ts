@@ -37,7 +37,8 @@ export type Study = {
 };
 
 /** Owner-only fields. */
-export type StudyPrivate = Study & { completionCode?: string; owner: string; fundTx?: string };
+export type Refund = { ckb: number; tx?: string; note?: string; at?: number };
+export type StudyPrivate = Study & { completionCode?: string; owner: string; fundTx?: string; fundFrom?: string; fundCkb?: number; refund?: Refund };
 
 export type CheckStatus = "pass" | "flag" | "fail";
 export type Check = { key: "rules" | "gold" | "ai" | "trust" | "code" | "review"; label: string; status: CheckStatus; detail: string };

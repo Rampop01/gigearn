@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import AppHeader from "@/components/app/AppHeader";
 import { StatusPill } from "@/components/studio/StudioHome";
 import FundPanel from "./FundPanel";
-import { api, fmtCkb } from "@/lib/client";
+import { api, fmtCkb, participantCode } from "@/lib/client";
 import { KIND_LABEL, REPORT_REASONS, type Check, type ReportReason, type StudyPrivate, type Submission } from "@/lib/types";
 
 const TONE: Record<Check["status"], string> = { pass: "#22a565", flag: "#f5b700", fail: "#e0492f" };
@@ -89,6 +89,7 @@ export default function StudyManage() {
   const created = useSearchParams().get("created") === "1";
   const router = useRouter();
   const [study, setStudy] = useState<StudyPrivate | null>(null);
+  const [closing, setClosing] = useState(false);
   const [owner, setOwner] = useState(true);
   const [subs, setSubs] = useState<Submission[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -138,19 +139,36 @@ export default function StudyManage() {
     await load();
   }
 
-  async function toggle() {
+  async function toggle(status: "live" | "closed") {
     if (!study) return;
-    await api(`/api/studies/${study.id}`, { method: "PATCH", body: { status: study.status === "live" ? "closed" : "live" } });
+    if (status === "closed" && study.status === "live") {
+      const left = study.places - study.approved;
+      const refundable = study.fundTx && left > 0;
+      const ok = confirm(
+        refundable
+          ? `Close this project? Workers can't start or finish it after this, and the unused budget for ${left} place${left > 1 ? "s" : ""} goes back to the address you paid from.`
+          : "Close this project? Workers can't start or finish it after this.",
+      );
+      if (!ok) return;
+    }
+    setClosing(true);
+    try {
+      await api(`/api/studies/${study.id}`, { method: "PATCH", body: { status } });
+    } catch (e) {
+      alert((e as Error).message);
+    }
+    setClosing(false);
     await load();
   }
 
   function exportCsv() {
     if (!study) return;
     const qs = study.questions ?? [];
-    const head = ["submission", "worker", "status", "submitted_at", ...(study.kind === "survey" ? qs.map((q) => q.text) : study.kind === "external" ? ["code"] : ["proof"])];
+    const head = ["submission", "worker", "participant", "status", "submitted_at", ...(study.kind === "survey" ? qs.map((q) => q.text) : study.kind === "external" ? ["code"] : ["proof"])];
     const rows = subs.map((s) => [
       s.id,
       s.worker,
+      participantCode(s.worker),
       s.status,
       s.submittedAt ? new Date(s.submittedAt).toISOString() : "",
       ...(study.kind === "survey" ? qs.map((q) => String(s.answers?.[q.id] ?? "")) : study.kind === "external" ? [s.code ?? ""] : [s.proof ?? ""]),
@@ -379,9 +397,34 @@ export default function StudyManage() {
               <span className="text-cream-dim">Payment</span>
               <span className="font-semibold">{study.reviewMode === "auto" ? "Instant when checks pass" : "After your approval"}</span>
             </div>
-            {study.status !== "draft" && (
-              <button onClick={() => void toggle()} className="mt-4 w-full rounded-full border border-cream/20 py-2.5 font-semibold">
-                {study.status === "live" ? "Close project" : "Reopen project"}
+            {study.refund && (
+              <div className="mt-4 rounded-2xl bg-night/60 p-3 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-cream-dim">Unused budget</span>
+                  <span className="font-semibold">{fmtCkb(study.refund.ckb)} CKB</span>
+                </div>
+                {study.refund.tx ? (
+                  <a className="mt-1 block truncate font-mono text-kente underline" href={`https://testnet.explorer.nervos.org/transaction/${study.refund.tx}`} target="_blank" rel="noreferrer">
+                    Refunded · {study.refund.tx.slice(0, 14)}…
+                  </a>
+                ) : (
+                  <p className="mt-1 text-gold">{study.refund.note ?? "Refund on its way"}</p>
+                )}
+              </div>
+            )}
+            {study.status === "live" && (
+              <button disabled={closing} onClick={() => void toggle("closed")} className="mt-4 w-full rounded-full border border-cream/20 py-2.5 font-semibold disabled:opacity-50">
+                {closing ? "Closing…" : study.fundTx && study.places > study.approved ? "Close and refund unused budget" : "Close project"}
+              </button>
+            )}
+            {study.status === "closed" && study.refund && !study.refund.tx && !study.refund.at && (
+              <button disabled={closing} onClick={() => void toggle("closed")} className="mt-4 w-full rounded-full bg-gold py-2.5 font-semibold text-ink disabled:opacity-50">
+                {closing ? "Retrying…" : "Retry refund"}
+              </button>
+            )}
+            {study.status === "closed" && !study.refund && (
+              <button disabled={closing} onClick={() => void toggle("live")} className="mt-4 w-full rounded-full border border-cream/20 py-2.5 font-semibold disabled:opacity-50">
+                Reopen project
               </button>
             )}
           </div>
