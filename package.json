@@ -14,6 +14,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "@fiber-pay/sdk": "0.3.1",
     "@nervosnetwork/fiber-js": "0.10.1",
+    "@netlify/server": "^0.2.1",
     "next": "16.5.0",
     "postgres": "^3.4.7",
     "react": "19.3.1",
