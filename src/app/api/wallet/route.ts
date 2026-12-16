@@ -1,4 +1,4 @@
-import { advance, registerWallet } from "@/lib/server/wallet";
+import { advance, elsewhere, registerWallet } from "@/lib/server/wallet";
 import { owed, payQueued } from "@/lib/server/payouts";
 import { workerPayouts } from "@/lib/server/studies";
 import { bad, body, uid } from "@/lib/server/http";
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     await registerWallet(me, b.pubkey, b.address);
     await payQueued(me);
     const state = await advance(me, 0);
-    return Response.json({ ...state, owed: await owed(me), payouts: await workerPayouts(me) });
+    return Response.json({ ...state, owed: await owed(me), payouts: await workerPayouts(me), elsewhere: await elsewhere(me).catch(() => 0) });
   } catch (e) {
     return bad((e as Error).message, 502);
   }

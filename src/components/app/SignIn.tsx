@@ -52,7 +52,7 @@ export default function SignIn() {
           GigEarn uses JoyID: your face, fingerprint or screen lock is your login. There&apos;s no password and nothing to install.
         </p>
         <ul className="mt-6 space-y-2 text-sm text-cream/80">
-          <li>● Your projects and earnings follow you to any device</li>
+          <li>● Your projects and payout history follow you to any device</li>
           <li>● Cash-outs go to your JoyID address by default</li>
           <li>● What you did before signing in, on this browser, moves to your account</li>
         </ul>

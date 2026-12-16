@@ -79,6 +79,14 @@ export default function CashOut() {
               ? "Ready to move to a CKB address of yours."
               : `In your payment channel. You can cash out from ${MIN_CASHOUT_CKB} CKB.`}
         </p>
+        {ready && amount > 0 && (
+          <p className="mt-2 text-xs text-cream-dim">Your earnings stay in this browser until you cash out. Cash out before clearing its data.</p>
+        )}
+        {wallet.elsewhere > 0 && (
+          <p className="mt-2 rounded-xl bg-gold/10 px-3 py-2 text-xs text-gold">
+            You also have {fmtCkb(wallet.elsewhere)} CKB on another device or browser. Open GigEarn there, signed in, to cash it out.
+          </p>
+        )}
         {history[0] && (
           <p className="mt-2 text-xs text-cream-dim">
             Last cash-out: {fmtCkb(history[0].amount)} CKB ·{" "}

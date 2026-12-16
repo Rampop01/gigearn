@@ -119,6 +119,14 @@ const SCHEMA = `
     uid TEXT NOT NULL,
     at BIGINT NOT NULL
   );
+  -- every browser node a user has earned with. wallets holds only the current one; an older
+  -- node's channel keeps its money until that browser cashes out, so we remember it here.
+  CREATE TABLE IF NOT EXISTS wallet_nodes (
+    pubkey TEXT PRIMARY KEY,
+    uid TEXT NOT NULL,
+    seen_at BIGINT NOT NULL
+  );
+  INSERT INTO wallet_nodes (pubkey, uid, seen_at) SELECT pubkey, uid, updated_at FROM wallets ON CONFLICT DO NOTHING;
   -- a worker moving earnings out of their channel to a CKB address of their own
   CREATE TABLE IF NOT EXISTS cashouts (
     id TEXT PRIMARY KEY,

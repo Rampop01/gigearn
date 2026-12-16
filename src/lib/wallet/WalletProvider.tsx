@@ -38,6 +38,8 @@ export type Wallet = {
   address?: string;
   received: number; // CKB held in the channel
   owed: number; // approved but not received yet
+  /** CKB earned in this account's channels on other browsers; only those browsers can cash it out. */
+  elsewhere: number;
   payouts: Payout[] | null; // latest from the server
   /** Report now instead of waiting for the next tick; resolves with the payouts. */
   sync: () => Promise<Payout[] | null>;
@@ -80,7 +82,7 @@ function readyChannel(channels: NodeChannel[]): NodeChannel | undefined {
   return channels.filter(isReady).sort((a, b) => Number(BigInt(b.local_balance) - BigInt(a.local_balance)))[0];
 }
 
-type Report = { stage: "new" | "funding" | "opening" | "ready"; online: boolean; detail: string; received: number; owed: number; payouts: Payout[] };
+type Report = { stage: "new" | "funding" | "opening" | "ready"; online: boolean; detail: string; received: number; owed: number; elsewhere?: number; payouts: Payout[] };
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<WalletPhase>("starting");
@@ -88,6 +90,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [pubkey, setPubkey] = useState<string>();
   const [received, setReceived] = useState(0);
   const [owed, setOwed] = useState(0);
+  const [elsewhere, setElsewhere] = useState(0);
   const [payouts, setPayouts] = useState<Payout[] | null>(null);
   const report = useRef<(() => Promise<Payout[] | null>) | null>(null);
   const live = useRef<{ node: FiberBrowserNode; keys: Keys; address: string } | null>(null);
@@ -156,6 +159,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
             setDetail(r.detail);
             setReceived(r.received);
             setOwed(r.owed);
+            setElsewhere(r.elsewhere ?? 0);
             setPayouts(r.payouts);
             return r.payouts;
           };
@@ -270,6 +274,6 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <Ctx.Provider value={{ phase, detail, pubkey, address, received, owed, payouts, sync, earnings, cashOut }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ phase, detail, pubkey, address, received, owed, elsewhere, payouts, sync, earnings, cashOut }}>{children}</Ctx.Provider>
   );
 }

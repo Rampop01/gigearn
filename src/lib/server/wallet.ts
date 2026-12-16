@@ -1,5 +1,5 @@
 import "server-only";
-import { get, run } from "./db";
+import { all, get, run } from "./db";
 import { CKB, abandonChannel, hubAddress, listChannels, onlinePeers, openOneWayChannel, type HubChannel } from "@/lib/fiber/hub";
 import { STARTER_TARGET_CKB, balanceOf, grant, grantStarter } from "@/lib/fiber/treasury";
 import { activeCashout } from "./cashout";
@@ -72,6 +72,12 @@ export async function registerWallet(uid: string, pubkey: string, address: strin
   if (!/^ckt1[0-9a-z]{40,120}$/.test(address)) throw new Error("Testnet address required");
   const owner = await get<{ uid: string }>("SELECT uid FROM wallets WHERE pubkey = ?", pubkey);
   if (owner && owner.uid !== uid) throw new Error("This node belongs to another account");
+  await run(
+    "INSERT INTO wallet_nodes (pubkey, uid, seen_at) VALUES (?, ?, ?) ON CONFLICT (pubkey) DO UPDATE SET uid = EXCLUDED.uid, seen_at = EXCLUDED.seen_at",
+    pubkey,
+    uid,
+    Date.now(),
+  );
   const cur = await walletOf(uid);
   if (!cur) {
     await run("INSERT INTO wallets (uid, pubkey, address, stage, updated_at) VALUES (?, ?, ?, 'new', ?) ON CONFLICT DO NOTHING", uid, pubkey, address, Date.now());
@@ -86,6 +92,22 @@ export async function registerWallet(uid: string, pubkey: string, address: strin
     );
   }
   return (await walletOf(uid))!;
+}
+
+/**
+ * CKB this user earned in channels of their other browsers (another device, or this one before
+ * its storage was cleared). Only that browser's node can cash it out.
+ */
+export async function elsewhere(uid: string): Promise<number> {
+  const cur = await walletOf(uid);
+  const others = await all<{ pubkey: string }>("SELECT pubkey FROM wallet_nodes WHERE uid = ? AND pubkey <> ?", uid, cur?.pubkey ?? "");
+  if (!others.length) return 0;
+  const mine = new Set(others.map((o) => o.pubkey));
+  const channels = await listChannels();
+  const total = channels
+    .filter((c) => mine.has(c.pubkey) && c.state.state_name === "CHANNEL_READY")
+    .reduce((s, c) => s + ckb(c.remote_balance), 0);
+  return Math.floor(total * 100) / 100;
 }
 
 async function setStage(uid: string, stage: Stage, extra: Partial<Pick<Row, "starter_at" | "opened_at">> & { starter_tx?: string } = {}) {
