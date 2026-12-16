@@ -1,9 +1,11 @@
 import "server-only";
 import type { Check, Question, StudyKind } from "@/lib/types";
+import type { AiReview } from "./ai-review";
 
 /*
   The verification pipeline ("the four heddles"). Pure functions so they are easy to test.
-  AI review is a heuristic stand-in until an LLM key is configured; it only ever flags, never rejects.
+  The AI check uses a language model's review when one is passed in (see ai-review.ts) and the
+  simple effort score otherwise. Either way it only ever flags, never rejects.
 */
 
 export const THRESHOLDS = {
@@ -27,6 +29,8 @@ type Ctx = {
   expectedCode?: string;
   proof?: string;
   deliverable?: "text" | "link" | "image";
+  /** The model's review of the written content, if it ran. */
+  ai?: AiReview | null;
 };
 
 export type Verdict = { status: "approved" | "review" | "rejected"; checks: Check[]; reason: string };
@@ -92,7 +96,9 @@ export function verify(c: Ctx): Verdict {
       : c.kind === "survey"
         ? (c.questions ?? []).filter((q) => q.type === "text").map((q) => String(c.answers?.[q.id] ?? ""))
         : [];
-  if (texts.length && c.deliverable !== "link") {
+  if (texts.length && c.deliverable !== "link" && c.ai) {
+    checks.push({ key: "ai", label: "AI", status: c.ai.verdict, detail: c.ai.reason });
+  } else if (texts.length && c.deliverable !== "link") {
     const score = effortScore(texts);
     checks.push({ key: "ai", label: "AI", status: score >= THRESHOLDS.aiFlagBelow ? "pass" : "flag", detail: `effort ${score}` });
   } else {

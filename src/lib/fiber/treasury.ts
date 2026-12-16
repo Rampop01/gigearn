@@ -49,8 +49,8 @@ export async function grantStarter(address: string): Promise<{ txHash: string; a
   return { txHash: await grant(address, amount), amount };
 }
 
-/** Send `ckb` Testnet CKB to a ckt1 address. Returns the transaction hash. */
-export async function grant(address: string, ckb: bigint): Promise<string> {
+/** Send `ckb` Testnet CKB (a whole number, or a decimal string like "13.2") to a ckt1 address. Returns the transaction hash. */
+export async function grant(address: string, ckb: bigint | string): Promise<string> {
   if (!address.startsWith("ckt1")) throw new Error("Testnet addresses only");
   const s = signer();
   const { script: lock } = await ccc.Address.fromString(address, s.client);

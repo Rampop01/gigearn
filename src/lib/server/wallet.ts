@@ -2,6 +2,7 @@ import "server-only";
 import { get, run } from "./db";
 import { CKB, abandonChannel, listChannels, onlinePeers, openOneWayChannel, type HubChannel } from "@/lib/fiber/hub";
 import { STARTER_TARGET_CKB, balanceOf, grantStarter } from "@/lib/fiber/treasury";
+import { activeCashout } from "./cashout";
 
 /*
   A worker's wallet is the Fiber node running in their browser. Before the hub can pay it,
@@ -100,6 +101,10 @@ async function step(uid: string, need: number): Promise<WalletState> {
   const float = best ? ckb(best.local_balance) : 0;
   const received = channels.filter((c) => c.state.state_name === "CHANNEL_READY").reduce((s, c) => s + ckb(c.remote_balance), 0);
   const state = (stage: Stage, detail: string): WalletState => ({ stage, online, float, received, detail });
+
+  // the browser is cashing out: its node's coins are moving, so don't start a channel with them
+  const co = await activeCashout(uid);
+  if (co) return state(best ? "ready" : w.stage, co.status === "closing" ? "Closing your channel to cash out" : "Sending your earnings to your address");
 
   // 1. ready: a channel with enough left in it for what we owe
   if (best && float >= Math.max(need, 1)) {
