@@ -1,0 +1,14 @@
+# Netlify hosting: netlify/server runs the Next.js app (standalone build) and the Fiber hub;
+# netlify/public holds the static files for the CDN. See netlify/build.sh.
+[build]
+  command = "bash netlify/build.sh"
+  publish = "netlify/public"
+
+[build.environment]
+  NODE_VERSION = "24"
+  # The server runs Next.js itself, so Netlify's Next.js adapter stays off.
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"
+
+[server]
+  region = "fra"
+  includedFiles = ["netlify/app/**"]

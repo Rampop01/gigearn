@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Netlify Server runs the trimmed standalone build (netlify/server/index.mjs).
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   // Fiber WASM node packages (per the official Fiber WASM tutorial)
