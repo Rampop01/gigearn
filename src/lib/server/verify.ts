@@ -96,10 +96,13 @@ export function verify(c: Ctx): Verdict {
       : c.kind === "survey"
         ? (c.questions ?? []).filter((q) => q.type === "text" || q.type === "short").map((q) => String(c.answers?.[q.id] ?? ""))
         : [];
+  // the effort score only reads paragraphs: a one-line answer ("Accra") is meant to be short
+  const paragraphs =
+    c.kind === "survey" ? (c.questions ?? []).filter((q) => q.type === "text").map((q) => String(c.answers?.[q.id] ?? "")) : texts;
   if (texts.length && c.deliverable !== "link" && c.ai) {
     checks.push({ key: "ai", label: "AI", status: c.ai.verdict, detail: c.ai.reason });
-  } else if (texts.length && c.deliverable !== "link") {
-    const score = effortScore(texts);
+  } else if (paragraphs.length && c.deliverable !== "link") {
+    const score = effortScore(paragraphs);
     checks.push({ key: "ai", label: "AI", status: score >= THRESHOLDS.aiFlagBelow ? "pass" : "flag", detail: `effort ${score}` });
   } else {
     checks.push({ key: "ai", label: "AI", status: "pass", detail: "nothing written to read" });
