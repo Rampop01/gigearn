@@ -1,6 +1,7 @@
 import "server-only";
 import type { NewStudy } from "./studies";
 import { hasOptions, type Question } from "@/lib/types";
+import { CODE_HINT, CODE_OK } from "@/lib/ids";
 
 /*
   The checks a project's content must pass, shared by creating it and editing a draft.
@@ -39,9 +40,12 @@ export function parseStudy(b: Partial<NewStudy>): NewStudy {
       throw new Error("Every question needs text, and choice questions need at least 2 options");
   }
   let externalUrl: string | undefined;
+  let completionCode: string | undefined;
   if (kind === "external") {
     externalUrl = clean(b.externalUrl, 600);
     if (!/^https:\/\/\S+\.\S+/.test(externalUrl)) throw new Error("Paste the https:// link to your survey");
+    completionCode = clean(b.completionCode, 40) || undefined;
+    if (completionCode && !CODE_OK.test(completionCode)) throw new Error(CODE_HINT);
   }
   if (kind === "job" && clean(b.brief, 4000).length < 20) throw new Error("Describe the task in a few sentences");
 
@@ -56,6 +60,7 @@ export function parseStudy(b: Partial<NewStudy>): NewStudy {
     minutes,
     questions,
     externalUrl,
+    completionCode,
     brief: kind === "job" ? clean(b.brief, 4000) : undefined,
     deliverable: kind === "job" ? (["text", "link", "image"].includes(b.deliverable ?? "") ? b.deliverable : "text") : undefined,
     criteria: clean(b.criteria, 1000) || undefined,

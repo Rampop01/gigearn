@@ -113,6 +113,8 @@ export type NewStudy = {
   minutes: number;
   questions?: Question[];
   externalUrl?: string;
+  /** The researcher's own code from their survey's last page; GigEarn makes one if it's missing. */
+  completionCode?: string;
   brief?: string;
   deliverable?: "text" | "link" | "image";
   criteria?: string;
@@ -140,7 +142,7 @@ export async function createStudy(owner: string, s: NewStudy): Promise<StudyPriv
     s.minutes,
     s.questions ? JSON.stringify(s.questions) : null,
     s.externalUrl ?? null,
-    s.kind === "external" ? newCompletionCode() : null,
+    s.kind === "external" ? (s.completionCode ?? newCompletionCode()) : null,
     s.brief ?? null,
     s.deliverable ?? null,
     s.criteria ?? null,
@@ -167,7 +169,7 @@ export async function editStudy(owner: string, id: string, b: Partial<NewStudy>)
     const n = parseStudy({ ...b, kind: s.kind });
     await run(
       `UPDATE studies SET title = ?, org = ?, summary = ?, reward = ?, places = ?, minutes = ?, questions = ?, external_url = ?,
-        brief = ?, deliverable = ?, criteria = ?, review_mode = ?, on_fail = ? WHERE id = ? AND funded = 0`,
+        completion_code = COALESCE(?, completion_code), brief = ?, deliverable = ?, criteria = ?, review_mode = ?, on_fail = ? WHERE id = ? AND funded = 0`,
       n.title,
       n.org,
       n.summary,
@@ -176,6 +178,7 @@ export async function editStudy(owner: string, id: string, b: Partial<NewStudy>)
       n.minutes,
       n.questions ? JSON.stringify(n.questions) : null,
       n.externalUrl ?? null,
+      n.completionCode ?? null,
       n.brief ?? null,
       n.deliverable ?? null,
       n.criteria ?? null,

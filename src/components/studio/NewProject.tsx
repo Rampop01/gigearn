@@ -8,6 +8,7 @@ import { KINDS } from "@/components/studio/StudioHome";
 import { api } from "@/lib/client";
 import { useSaved } from "@/lib/useSaved";
 import { FEE_RATE, hasOptions, type Question, type StudyKind, type StudyPrivate } from "@/lib/types";
+import { CODE_HINT, CODE_OK } from "@/lib/ids";
 
 const STEPS = ["Type", "Content", "People & pay", "Review & fund"];
 
@@ -61,6 +62,7 @@ export default function NewProject() {
   const [summary, setSummary] = useState("");
   const [questions, setQuestions] = useState<Question[]>(TEMPLATE);
   const [externalUrl, setExternalUrl] = useState("");
+  const [ownCode, setOwnCode] = useState("");
   const [brief, setBrief] = useState("");
   const [deliverable, setDeliverable] = useState<"text" | "link">("text");
   const [criteria, setCriteria] = useState("");
@@ -87,6 +89,7 @@ export default function NewProject() {
         setSummary(s.summary);
         if (s.questions?.length) setQuestions(s.questions);
         setExternalUrl(s.externalUrl ?? "");
+        setOwnCode(s.completionCode ?? "");
         setBrief(s.brief ?? "");
         setDeliverable(s.deliverable === "link" ? "link" : "text");
         setCriteria(s.criteria ?? "");
@@ -109,6 +112,7 @@ export default function NewProject() {
     summary: string;
     questions: Question[];
     externalUrl: string;
+    ownCode?: string;
     brief: string;
     deliverable: "text" | "link";
     criteria: string;
@@ -118,7 +122,7 @@ export default function NewProject() {
     reviewMode: "auto" | "manual";
     onFail: "hold" | "reject";
   };
-  const form: Form = { step, kind, title, org, summary, questions, externalUrl, brief, deliverable, criteria, reward, places, minutes, reviewMode, onFail };
+  const form: Form = { step, kind, title, org, summary, questions, externalUrl, ownCode, brief, deliverable, criteria, reward, places, minutes, reviewMode, onFail };
   const saved = useSaved<Form>(editId ? null : "gigearn.newProject.v1", form, (f) => {
     if (initial && f.kind !== initial) return; // they came here to start a different kind of project
     setKind(f.kind);
@@ -127,6 +131,7 @@ export default function NewProject() {
     setSummary(f.summary);
     setQuestions(f.questions);
     setExternalUrl(f.externalUrl);
+    setOwnCode(f.ownCode ?? "");
     setBrief(f.brief);
     setDeliverable(f.deliverable);
     setCriteria(f.criteria);
@@ -175,6 +180,7 @@ export default function NewProject() {
     });
   }
   if (kind === "external" && !/^https:\/\/\S+\.\S+/.test(externalUrl.trim())) problems.push("Paste the https:// link to your survey");
+  if (kind === "external" && ownCode.trim() && !CODE_OK.test(ownCode.trim())) problems.push(CODE_HINT);
   if (kind === "job" && brief.trim().length < 20) problems.push("Describe the task in a few sentences (at least 20 characters)");
   const contentOk = problems.length === 0;
   const [tried, setTried] = useState(false);
@@ -186,7 +192,7 @@ export default function NewProject() {
     try {
       const { study } = await api<{ study: StudyPrivate }>(editId ? `/api/studies/${editId}` : "/api/studies", {
         method: editId ? "PUT" : "POST",
-        body: { kind, title, org, summary, reward, places, minutes, questions, externalUrl, brief, deliverable, criteria, reviewMode, onFail, tag: KINDS.find((k) => k.kind === kind)!.examples.split(" · ")[0] },
+        body: { kind, title, org, summary, reward, places, minutes, questions, externalUrl, completionCode: ownCode.trim(), brief, deliverable, criteria, reviewMode, onFail, tag: KINDS.find((k) => k.kind === kind)!.examples.split(" · ")[0] },
       });
       // saved as a draft; its page takes the payment and publishes it once the chain confirms
       saved.clear();
@@ -443,6 +449,20 @@ export default function NewProject() {
                     <span className="mb-2 block text-sm text-cream-dim">Survey link (Google Forms, Typeform, Qualtrics, SurveyMonkey…)</span>
                     <input className={field} value={externalUrl} onChange={(e) => setExternalUrl(e.target.value)} placeholder="https://forms.gle/…" />
                   </label>
+                  <label className="block">
+                    <span className="mb-2 block text-sm text-cream-dim">
+                      Completion code <span className="text-cream/50">(optional)</span>
+                    </span>
+                    <input
+                      className={`${field} font-mono tracking-wider`}
+                      value={ownCode}
+                      onChange={(e) => setOwnCode(e.target.value.slice(0, 40))}
+                      placeholder="The code your survey's last page already shows"
+                    />
+                    <span className="mt-1.5 block text-xs text-cream-dim">
+                      Leave it empty and GigEarn makes one for you to add to your last page.
+                    </span>
+                  </label>
                   <div className="panel rounded-[22px] p-5 text-sm leading-relaxed text-cream/80">
                     <p className="font-display text-base font-bold text-cream">How it works</p>
                     <ol className="mt-3 space-y-2">
@@ -453,7 +473,14 @@ export default function NewProject() {
                         </code>
                         , so you can match responses.
                       </li>
-                      <li>2. After you publish, you get a <b>completion code</b>. Put it on your survey&apos;s last page.</li>
+                      <li>
+                        2.{" "}
+                        {ownCode.trim() ? (
+                          <>Your survey&apos;s last page shows <b>{ownCode.trim()}</b>. Workers bring it back to GigEarn.</>
+                        ) : (
+                          <>After you publish, you get a <b>completion code</b>. Put it on your survey&apos;s last page.</>
+                        )}
+                      </li>
                       <li>3. The worker enters the code on GigEarn. If it matches and they spent a real amount of time, they&apos;re paid instantly.</li>
                     </ol>
                   </div>
