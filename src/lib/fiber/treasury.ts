@@ -6,11 +6,14 @@ import { ccc } from "@ckb-ccc/core";
   channel reserve (~100 CKB, refundable to the worker when the channel closes).
 */
 
+// One client for the life of the server: ccc's client remembers the cells our own transactions
+// spent (and their change) until they're on chain, so back-to-back payments don't reuse inputs.
+let treasurySigner: ccc.SignerCkbPrivateKey | undefined;
 function signer() {
   const key = process.env.TREASURY_PRIVATE_KEY;
   if (!key) throw new Error("TREASURY_PRIVATE_KEY is not set");
-  const client = new ccc.ClientPublicTestnet({ url: process.env.CKB_RPC_URL || undefined });
-  return new ccc.SignerCkbPrivateKey(client, key);
+  treasurySigner ??= new ccc.SignerCkbPrivateKey(new ccc.ClientPublicTestnet({ url: process.env.CKB_RPC_URL || undefined }), key);
+  return treasurySigner;
 }
 
 /** Where researchers send project budgets. */
@@ -49,13 +52,36 @@ export async function grantStarter(address: string): Promise<{ txHash: string; a
   return { txHash: await grant(address, amount), amount };
 }
 
+/*
+  Treasury payments go out one at a time, so each is built after the last one's spent cells are
+  marked in the shared client (see signer()). If one still clashes with a transaction we didn't
+  send ("PoolRejectedRBF" or a double spend), wait for the next block and build it again.
+*/
+let queue: Promise<unknown> = Promise.resolve();
+const CLASH = /RBF|Duplicated|DoubleSpend|double spend|Resolve failed|Dead|Unknown\(OutPoint/i;
+const BLOCK_WAIT_MS = 9_000;
+const TRIES = 2;
+
 /** Send `ckb` Testnet CKB (a whole number, or a decimal string like "13.2") to a ckt1 address. Returns the transaction hash. */
-export async function grant(address: string, ckb: bigint | string): Promise<string> {
-  if (!address.startsWith("ckt1")) throw new Error("Testnet addresses only");
+export function grant(address: string, ckb: bigint | string): Promise<string> {
+  if (!address.startsWith("ckt1")) return Promise.reject(new Error("Testnet addresses only"));
+  const run = queue.then(() => sendWithRetry(address, ckb));
+  queue = run.catch(() => {});
+  return run;
+}
+
+async function sendWithRetry(address: string, ckb: bigint | string): Promise<string> {
   const s = signer();
   const { script: lock } = await ccc.Address.fromString(address, s.client);
-  const tx = ccc.Transaction.from({ outputs: [{ lock, capacity: ccc.fixedPointFrom(ckb.toString()) }] });
-  await tx.completeInputsByCapacity(s);
-  await tx.completeFeeBy(s, 1000);
-  return s.sendTransaction(tx);
+  for (let i = 1; ; i++) {
+    try {
+      const tx = ccc.Transaction.from({ outputs: [{ lock, capacity: ccc.fixedPointFrom(ckb.toString()) }] });
+      await tx.completeInputsByCapacity(s);
+      await tx.completeFeeBy(s, 1000);
+      return await s.sendTransaction(tx);
+    } catch (e) {
+      if (i >= TRIES || !CLASH.test((e as Error).message)) throw e;
+      await new Promise((r) => setTimeout(r, BLOCK_WAIT_MS));
+    }
+  }
 }
