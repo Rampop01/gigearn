@@ -40,7 +40,11 @@ export default function TaskFlow() {
 
   const submit = useCallback(
     (body: { answers?: Answers; code?: string; proof?: string }) => {
-      setRunning(() => async () => (await api<{ submission: Submission }>(`/api/studies/${id}/submit`, { body })).submission);
+      setRunning(() => async () => {
+        const s = (await api<{ submission: Submission }>(`/api/studies/${id}/submit`, { body })).submission;
+        window.dispatchEvent(new Event("gigearn-notify"));
+        return s;
+      });
     },
     [id],
   );

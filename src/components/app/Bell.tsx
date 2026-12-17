@@ -31,13 +31,16 @@ export default function Bell() {
 
   useEffect(() => {
     const first = setTimeout(load, 0);
-    const t = setInterval(() => document.visibilityState === "visible" && void load(), 30_000);
+    const t = setInterval(() => document.visibilityState === "visible" && void load(), 15_000);
     const refresh = () => void load();
     window.addEventListener("gigearn-account", refresh);
+    // pages announce things that usually come with a notification (a project funded, an answer sent)
+    window.addEventListener("gigearn-notify", refresh);
     return () => {
       clearTimeout(first);
       clearInterval(t);
       window.removeEventListener("gigearn-account", refresh);
+      window.removeEventListener("gigearn-notify", refresh);
     };
   }, [load]);
 
@@ -49,10 +52,14 @@ export default function Bell() {
     return () => document.removeEventListener("mousedown", away);
   }, [open]);
 
-  const toggle = () => {
+  const toggle = async () => {
     const next = !open;
     setOpen(next);
-    if (next && unread) {
+    if (!next) return;
+    // always show the latest, not what the last poll saw
+    const r = await api<{ items: Item[]; unread: number }>("/api/notifications").catch(() => null);
+    if (r) setItems(r.items);
+    if (r?.unread || unread) {
       setUnread(0);
       void api("/api/notifications", { method: "POST" }).catch(() => {});
     }

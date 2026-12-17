@@ -48,6 +48,7 @@ export default function FundPanel({ studyId, onFunded }: { studyId: string; onFu
         if (r.state === "funded") {
           localStorage.removeItem(pendingKey(studyId));
           onFunded();
+          window.dispatchEvent(new Event("gigearn-notify"));
           return;
         }
         setStatus(r.detail);
