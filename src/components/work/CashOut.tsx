@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { account, api, fmtCkb } from "@/lib/client";
 import { MIN_CASHOUT_CKB, useWallet, type CashStep } from "@/lib/wallet/WalletProvider";
 import { NIGERIAN_BANKS } from "@/lib/banks";
@@ -143,7 +144,9 @@ export default function CashOut() {
         </button>
       </div>
 
-      {open && (
+      {/* rendered on <body>: the animated panel would otherwise trap and clip a fixed overlay */}
+      {open &&
+        createPortal(
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/70 backdrop-blur-sm sm:items-center sm:p-6" onClick={() => !busy && setOpen(false)}>
           <div className="rise panel w-full max-w-lg rounded-t-[30px] p-6 pb-10 sm:rounded-[30px] sm:p-8" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-cream/25 sm:hidden" />
@@ -312,8 +315,9 @@ export default function CashOut() {
               </>
             )}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </section>
   );
 }
