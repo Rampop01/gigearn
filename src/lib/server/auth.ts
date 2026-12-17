@@ -93,6 +93,7 @@ export async function adopt(anon: string, uid: string) {
   await run("UPDATE reports SET owner = ? WHERE owner = ?", uid, anon);
   await run("UPDATE cashouts SET uid = ? WHERE uid = ?", uid, anon);
   await run("UPDATE wallet_nodes SET uid = ? WHERE uid = ?", uid, anon);
+  await run("UPDATE notifications SET uid = ? WHERE uid = ?", uid, anon);
   await run("UPDATE naira_waitlist SET uid = ? WHERE uid = ? AND NOT EXISTS (SELECT 1 FROM naira_waitlist WHERE uid = ?)", uid, anon, uid);
   // this browser's node becomes the account's wallet
   if (await get("SELECT 1 FROM wallets WHERE uid = ?", anon)) {

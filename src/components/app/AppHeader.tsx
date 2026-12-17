@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/brand/Logo";
 import AccountChip from "./AccountChip";
+import Bell from "./Bell";
 
 /** Top bar for the app: logo, Earn / Research switch, Testnet badge. */
 export default function AppHeader({ right }: { right?: React.ReactNode }) {
@@ -31,6 +32,7 @@ export default function AppHeader({ right }: { right?: React.ReactNode }) {
           Testnet
         </span>
         {right}
+        <Bell />
         <AccountChip />
       </div>
     </header>

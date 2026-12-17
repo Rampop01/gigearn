@@ -1,4 +1,5 @@
 import "server-only";
+import { notify } from "./notify";
 import { all, get, run } from "./db";
 
 /*
@@ -77,5 +78,12 @@ export async function recordCashout(uid: string, u: Update): Promise<Cashout> {
     now,
     u.id,
   );
-  return view((await get<Row>("SELECT * FROM cashouts WHERE id = ?", u.id))!);
+  const after = (await get<Row>("SELECT * FROM cashouts WHERE id = ?", u.id))!;
+  if (after.status === "sent")
+    await notify(uid, `cashout:${after.id}`, {
+      title: `${Math.round(after.amount * 100) / 100} CKB cashed out`,
+      body: "Sent to your address on CKB. A new payment channel opens by itself for your next payouts.",
+      href: "/work",
+    });
+  return view(after);
 }

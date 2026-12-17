@@ -1,4 +1,5 @@
 import "server-only";
+import { notify } from "./notify";
 import { ccc } from "@ckb-ccc/core";
 import { get, run } from "./db";
 import { getStudy } from "./studies";
@@ -87,5 +88,10 @@ export async function checkFunding(owner: string, id: string, txHash: string): P
   } catch {
     throw new Error("That payment already funded another project");
   }
+  await notify(s.owner, `funded:${s.id}`, {
+    title: "Your project is live",
+    body: `Payment confirmed on CKB. “${s.title}” is open to workers. Share ${s.id} to get answers faster.`,
+    href: `/studio/${s.id}`,
+  });
   return { state: "funded" };
 }

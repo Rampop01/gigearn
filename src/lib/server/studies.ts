@@ -4,6 +4,7 @@ import { all, get, newCompletionCode, newId, newStudyId, run } from "./db";
 import { verify } from "./verify";
 import { grant } from "@/lib/fiber/treasury";
 import { clean, parseStudy } from "./study-input";
+import { notify, notifyIfFilled } from "./notify";
 import { FEE_RATE, MIN_FUNDING_CKB, REPORT_REASONS, type Answer, type Check, type Payout, type Question, type ReportReason, type Study, type StudyKind, type StudyPrivate, type Submission } from "@/lib/types";
 
 type Row = Record<string, unknown>;
@@ -248,6 +249,11 @@ async function closeAndRefund(s: StudyPrivate) {
   try {
     const tx = await grant(s.fundFrom, ckb.toFixed(2));
     await run("UPDATE studies SET refund_tx = ? WHERE id = ?", tx, s.id);
+    await notify(s.owner, `refund:${s.id}`, {
+      title: `${ckb} CKB refunded`,
+      body: `The unused budget of “${s.title}” is on its way back to the address that paid for it.`,
+      href: `/studio/${s.id}`,
+    });
   } catch (e) {
     await run("UPDATE studies SET refunded_at = NULL, refund_note = ? WHERE id = ?", `Refund didn't send: ${(e as Error).message}`.slice(0, 300), s.id);
     throw new Error("The project is closed, but the refund didn't send. Close it again to retry");
@@ -467,7 +473,12 @@ export async function submit(
     sub.id,
   );
   const updated = (await submissionById(sub.id))!;
-  if (changed === 1 && verdict.status === "approved") return { ...updated, payout: await payout(updated, study) };
+  if (changed === 1) await notifySubmitted(updated, study);
+  if (changed === 1 && verdict.status === "approved") {
+    const p = await payout(updated, study);
+    await notifyIfFilled(study.id);
+    return { ...updated, payout: p };
+  }
   return { ...updated, payout: await getPayoutFor(updated.id) };
 }
 
@@ -491,6 +502,28 @@ export async function listSubmissions(owner: string, studyId: string): Promise<S
 }
 
 /** Requester decision on a held submission. Approving pays the worker. */
+/** Tell the worker how their submission went (unless it was paid: that notifies when the money lands) and the researcher if it needs them. */
+async function notifySubmitted(sub: Submission, study: StudyPrivate) {
+  if (sub.status === "review") {
+    await notify(sub.worker, `held:${sub.id}`, {
+      title: "Your answer is waiting for review",
+      body: `“${study.title}”: ${sub.reason ?? "a check needs the researcher to look"}. If they approve it, you're paid straight away.`,
+      href: `/work/task/${study.id}`,
+    });
+    await notify(study.owner, `needs:${sub.id}`, {
+      title: "An answer needs your decision",
+      body: `On “${study.title}”: ${sub.reason ?? "a check flagged it"}. Release or reject it.`,
+      href: `/studio/${study.id}`,
+    });
+  } else if (sub.status === "rejected") {
+    await notify(sub.worker, `rejected:${sub.id}`, {
+      title: "Your answer wasn't approved",
+      body: `“${study.title}”: ${sub.reason ?? "it didn't pass the checks"}. You can ask the researcher to look again.`,
+      href: `/work/task/${study.id}`,
+    });
+  }
+}
+
 /*
   A worker whose submission is on hold or rejected can ask the researcher to look again, once,
   with a short message. The researcher then approves (the worker is paid over Fiber as usual) or
@@ -507,7 +540,13 @@ export async function requestReview(worker: string, submissionId: string, note: 
   const study = await getStudy(sub.studyId);
   if (!study) throw new Error("Not found");
   if (sub.status === "rejected" && (study.status !== "live" || study.refund)) throw new Error("This project has closed, so it can't be reviewed again");
-  await run("UPDATE submissions SET appeal = ?, appeal_at = ? WHERE id = ? AND appeal_at IS NULL", text, Date.now(), sub.id);
+  const asked = await run("UPDATE submissions SET appeal = ?, appeal_at = ? WHERE id = ? AND appeal_at IS NULL", text, Date.now(), sub.id);
+  if (asked === 1)
+    await notify(study.owner, `appeal:${sub.id}`, {
+      title: "A worker asked you to look again",
+      body: `On “${study.title}”: ${text}`,
+      href: `/studio/${study.id}`,
+    });
   return (await submissionById(sub.id))!;
 }
 
@@ -531,7 +570,17 @@ export async function decide(owner: string, submissionId: string, approve: boole
     ...(asked ? [status, why, Date.now(), approve ? null : why, sub.id, sub.status] : [status, why, sub.id, sub.status]),
   );
   const updated = (await submissionById(sub.id))!;
-  if (changed === 1 && approve) return { ...updated, payout: await payout(updated, study) };
+  if (changed === 1 && approve) {
+    const p = await payout(updated, study);
+    await notifyIfFilled(study.id);
+    return { ...updated, payout: p };
+  }
+  if (changed === 1)
+    await notify(updated.worker, asked ? `appeal_reply:${sub.id}` : `rejected:${sub.id}`, {
+      title: asked ? "The researcher answered your review request" : "Your answer wasn't approved",
+      body: `“${study.title}”: ${why}`,
+      href: `/work/task/${study.id}`,
+    });
   return { ...updated, payout: await getPayoutFor(updated.id) };
 }
 

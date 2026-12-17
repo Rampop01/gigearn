@@ -1,4 +1,5 @@
 import "server-only";
+import { notifyPaid } from "./notify";
 import { all, get, run } from "./db";
 import { advance, walletOf } from "./wallet";
 import { CKB, getPayment, keysend } from "@/lib/fiber/hub";
@@ -14,7 +15,7 @@ import { CKB, getPayment, keysend } from "@/lib/fiber/hub";
   - only a payment the hub reports as Failed goes back to the queue
 */
 
-type Row = { id: string; worker: string; amount: number; status: string; payment_hash: string | null; attempts: number };
+type Row = { id: string; worker: string; study_id: string; amount: number; status: string; payment_hash: string | null; attempts: number };
 
 const MAX_ATTEMPTS = 8;
 const shannons = (amount: number) => BigInt(Math.round(amount * 100)) * (CKB / 100n);
@@ -46,6 +47,7 @@ async function sendOne(row: Row, pubkey: string) {
   if (p?.status === "Success") {
     const seconds = Math.round((performance.now() - t0) / 10) / 100;
     await run("UPDATE payouts SET status = 'succeeded', seconds = ?, error = NULL, paid_at = ? WHERE id = ?", seconds, Date.now(), row.id);
+    await notifyPaid({ ...row, seconds });
   } else if (p?.status === "Failed") {
     await requeue(row.id, p.failed_error ?? "Payment failed");
   }
@@ -65,6 +67,7 @@ async function recheck(worker: string) {
     const p = await getPayment(r.payment_hash!).catch(() => null);
     if (p?.status === "Success") {
       await run("UPDATE payouts SET status = 'succeeded', error = NULL, paid_at = ? WHERE id = ?", Date.now(), r.id);
+      await notifyPaid(r);
     } else if (p?.status === "Failed") {
       await requeue(r.id, p.failed_error ?? "Payment failed");
     }

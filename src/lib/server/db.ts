@@ -132,6 +132,18 @@ const SCHEMA = `
     seen_at BIGINT NOT NULL
   );
   INSERT INTO wallet_nodes (pubkey, uid, seen_at) SELECT pubkey, uid, updated_at FROM wallets ON CONFLICT DO NOTHING;
+  -- in-app notifications. key makes each event notify once (e.g. paid:<payout id>)
+  CREATE TABLE IF NOT EXISTS notifications (
+    id TEXT PRIMARY KEY,
+    uid TEXT NOT NULL,
+    key TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    body TEXT,
+    href TEXT,
+    read_at BIGINT,
+    created_at BIGINT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS notifications_uid ON notifications (uid, created_at);
   -- workers who want their earnings paid to a Nigerian bank account in naira (not built yet):
   -- the bank's name only, never an account number
   CREATE TABLE IF NOT EXISTS naira_waitlist (
