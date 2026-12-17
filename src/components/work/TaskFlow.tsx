@@ -9,6 +9,7 @@ import { FOOTER_DYES } from "@/lib/weave";
 import { Logo } from "@/components/brand/Logo";
 import { api, effectiveUid, fmtCkb, participantCode } from "@/lib/client";
 import { useWallet } from "@/lib/wallet/WalletProvider";
+import { useSaved } from "@/lib/useSaved";
 import { KIND_LABEL, type Question, type Study, type Submission } from "@/lib/types";
 
 type Answers = Record<string, string | number>;
@@ -43,6 +44,13 @@ export default function TaskFlow() {
     },
     [id],
   );
+
+  // once it's submitted, the answers kept for a refresh aren't needed
+  useEffect(() => {
+    if (!study || !sub || sub.status === "started") return;
+    localStorage.removeItem(`gigearn.answers.${study.id}`);
+    localStorage.removeItem(`gigearn.proof.${study.id}`);
+  }, [study, sub]);
 
   if (err)
     return (
@@ -166,6 +174,11 @@ function Survey({ study, onStart, onSubmit }: { study: Study; onStart: () => Pro
   const [i, setI] = useState(-1);
   const [answers, setAnswers] = useState<Answers>({});
   const [busy, setBusy] = useState(false);
+  // answers survive a refresh, in this browser only, until they're submitted (see TaskFlow)
+  useSaved(`gigearn.answers.${study.id}`, { i, answers }, (v) => {
+    setAnswers(v.answers ?? {});
+    setI(Math.min(v.i ?? -1, qs.length - 1));
+  });
 
   if (i < 0)
     return (
@@ -295,6 +308,7 @@ function External({ study, sub, onStart, onSubmit }: { study: Study; sub: Submis
 function Job({ study, sub, onStart, onSubmit }: { study: Study; sub: Submission | null; onStart: () => Promise<Submission>; onSubmit: (proof: string) => void }) {
   const [started, setStarted] = useState(!!sub);
   const [proof, setProof] = useState("");
+  useSaved(`gigearn.proof.${study.id}`, proof, setProof);
   const ok = study.deliverable === "link" ? /^https?:\/\/\S+\.\S+/.test(proof.trim()) : proof.trim().length >= 20;
   return (
     <>

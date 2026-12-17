@@ -6,6 +6,7 @@ import AppHeader from "@/components/app/AppHeader";
 import KindArt from "@/components/studio/KindArt";
 import { KINDS } from "@/components/studio/StudioHome";
 import { api } from "@/lib/client";
+import { useSaved } from "@/lib/useSaved";
 import { FEE_RATE, type Question, type StudyKind, type StudyPrivate } from "@/lib/types";
 
 const STEPS = ["Type", "Content", "People & pay", "Review & fund"];
@@ -80,6 +81,63 @@ export default function NewProject() {
       .catch((e) => setErr((e as Error).message));
   }, [editId, router]);
 
+  // a new project survives a refresh: what's typed is kept in this browser until it's saved
+  type Form = {
+    step: number;
+    kind: StudyKind;
+    title: string;
+    org: string;
+    summary: string;
+    questions: Question[];
+    externalUrl: string;
+    brief: string;
+    deliverable: "text" | "link";
+    criteria: string;
+    reward: number;
+    places: number;
+    minutes: number;
+    reviewMode: "auto" | "manual";
+    onFail: "hold" | "reject";
+  };
+  const form: Form = { step, kind, title, org, summary, questions, externalUrl, brief, deliverable, criteria, reward, places, minutes, reviewMode, onFail };
+  const saved = useSaved<Form>(editId ? null : "gigearn.newProject.v1", form, (f) => {
+    if (initial && f.kind !== initial) return; // they came here to start a different kind of project
+    setKind(f.kind);
+    setTitle(f.title);
+    setOrg(f.org);
+    setSummary(f.summary);
+    setQuestions(f.questions);
+    setExternalUrl(f.externalUrl);
+    setBrief(f.brief);
+    setDeliverable(f.deliverable);
+    setCriteria(f.criteria);
+    setReward(f.reward);
+    setPlaces(f.places);
+    setMinutes(f.minutes);
+    setReviewMode(f.reviewMode);
+    setOnFail(f.onFail);
+    setStep(Math.min(f.step, 3));
+  });
+  const startOver = () => {
+    saved.clear();
+    setStep(0);
+    setKind("survey");
+    setTitle("");
+    setOrg("");
+    setSummary("");
+    setQuestions(TEMPLATE);
+    setExternalUrl("");
+    setBrief("");
+    setDeliverable("text");
+    setCriteria("");
+    setReward(10);
+    setPlaces(50);
+    setMinutes(5);
+    setReviewMode("auto");
+    setOnFail("hold");
+    setTried(false);
+  };
+
   const accent = KINDS.find((k) => k.kind === kind)!.accent;
   const subtotal = reward * places;
   const fee = Math.round(subtotal * FEE_RATE * 100) / 100;
@@ -110,6 +168,7 @@ export default function NewProject() {
         body: { kind, title, org, summary, reward, places, minutes, questions, externalUrl, brief, deliverable, criteria, reviewMode, onFail, tag: KINDS.find((k) => k.kind === kind)!.examples.split(" · ")[0] },
       });
       // saved as a draft; its page takes the payment and publishes it once the chain confirms
+      saved.clear();
       router.push(`/studio/${study.id}`);
     } catch (e) {
       setErr((e as Error).message);
@@ -131,6 +190,14 @@ export default function NewProject() {
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-4 sm:px-6 lg:px-10 lg:pt-6">
       <AppHeader />
+      {saved.restored && (
+        <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-cream/5 px-4 py-2.5 text-sm text-cream/75">
+          We kept what you were working on.
+          <button onClick={startOver} className="font-semibold text-gold underline-offset-4 hover:underline">
+            Start over
+          </button>
+        </p>
+      )}
 
       <div className="mt-8 lg:mt-12 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-14">
         {/* step rail: each finished step is a woven band */}
