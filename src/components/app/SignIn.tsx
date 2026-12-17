@@ -5,7 +5,7 @@
   This page isn't cross-origin isolated, so the JoyID popup works here; the Earn pages are
   isolated for the Fiber node and can't open it.
 */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, setAccount } from "@/lib/client";
 import { signInMessage } from "@/lib/signin-message";
@@ -16,6 +16,11 @@ export default function SignIn() {
   const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/work";
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
+
+  // reached by an in-app move from an isolated page: reload so the JoyID popup can talk back to us
+  useEffect(() => {
+    if (window.crossOriginIsolated) location.reload();
+  }, []);
 
   const go = async () => {
     setErr("");

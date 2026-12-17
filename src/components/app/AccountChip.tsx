@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { account, api, setAccount } from "@/lib/client";
 
@@ -31,9 +30,11 @@ export default function AccountChip() {
 
   if (!me) {
     return (
-      <Link href={`/signin?next=${encodeURIComponent(path)}`} className="rounded-full border border-cream/20 px-3 py-1.5 text-xs font-semibold hover:border-gold/60">
+      // a full page load, not <Link>: the Earn pages are cross-origin isolated for the Fiber node,
+      // and a client-side move would carry that isolation to /signin and cut off the JoyID popup
+      <a href={`/signin?next=${encodeURIComponent(path)}`} className="rounded-full border border-cream/20 px-3 py-1.5 text-xs font-semibold hover:border-gold/60">
         Sign in
-      </Link>
+      </a>
     );
   }
   return (
