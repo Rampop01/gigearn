@@ -22,8 +22,7 @@ const STEP_LABEL: Record<CashStep["stage"], string> = {
   sending: "Send your earnings to your address",
   done: "Done",
 };
-type Naira = { joined: boolean; bank: string | null; waiting: number; rate: number | null };
-const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
+type Naira = { joined: boolean; bank: string | null; waiting: number };
 
 const short = (s: string) => `${s.slice(0, 10)}…${s.slice(-6)}`;
 
@@ -180,13 +179,6 @@ export default function CashOut() {
             {!step && method === "naira" && (
               <div className="mt-6">
                 <p className="text-lg font-semibold">Cash out to your bank in naira is coming soon.</p>
-                {ngn?.rate && amount > 0 ? (
-                  <p className="mt-2 text-cream/80">
-                    Your {fmtCkb(Math.floor(amount * 100) / 100)} CKB would be about <b className="text-gold">{naira(amount * ngn.rate)}</b> at today&apos;s CKB price.
-                  </p>
-                ) : ngn?.rate ? (
-                  <p className="mt-2 text-cream/80">Today 100 CKB is about <b className="text-gold">{naira(100 * ngn.rate)}</b>.</p>
-                ) : null}
                 <p className="mt-3 text-sm leading-relaxed text-cream/70">
                   We&apos;re adding transfers to Nigerian bank accounts through a licensed partner. Until then, cash out to a CKB address. Join the list and
                   we&apos;ll tell you when naira is ready.
