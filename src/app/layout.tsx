@@ -21,9 +21,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GigEarn · Verified human work. Paid instantly.",
+  title: "GigEarn · Small jobs. Real people. Paid instantly.",
   description:
-    "Answer real research questions, pass verification, and get paid in seconds over Fiber Network.",
+    "Answer surveys, test apps and label data. Every piece of work is checked, and paid in seconds over Fiber Network.",
 };
 
 export const viewport: Viewport = {

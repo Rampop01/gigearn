@@ -49,11 +49,11 @@ export default function Hero() {
 
       <div className="relative z-10 mx-auto max-w-7xl px-5 pt-[6vh] sm:px-8 sm:pt-[8vh]">
         <p className="rise font-mono text-[11px] uppercase tracking-[0.3em] text-cream-dim" style={{ animationDelay: "0.1s" }}>
-          Surveys · Research · Paid tasks
+          Surveys · App testing · Data tasks
         </p>
         <h1 className="mt-4 font-display font-extrabold leading-[0.88] tracking-[-0.04em] [font-stretch:85%]">
           <span className="rise block text-[15vw] sm:text-[8.6vw] lg:text-[7.4rem]" style={{ animationDelay: "0.2s" }}>
-            Verified human work.
+            Small jobs. Real people.
           </span>
           <span
             className="rise block font-serif text-[16vw] font-normal italic tracking-[-0.02em] sm:text-[9vw] lg:text-[8rem]"
@@ -66,8 +66,8 @@ export default function Hero() {
           className="rise mt-6 max-w-md text-base leading-relaxed text-cream/85 [text-shadow:0_1px_12px_rgba(5,5,6,0.9)] sm:text-lg"
           style={{ animationDelay: "0.5s" }}
         >
-          Answer real research questions. Every answer is checked, and the moment it passes, the money travels
-          down a thread of light to you. No minimum payout. No 30-day wait.
+          Answer surveys, test apps, label data. Every piece of work is checked, and the moment it passes, the
+          money travels to you over Fiber. No minimum payout. No 30-day wait.
         </p>
         <div className="rise mt-8 flex flex-wrap items-center gap-3" style={{ animationDelay: "0.65s" }}>
           <Link
@@ -81,7 +81,7 @@ export default function Hero() {
             href="/studio"
             className="rounded-full border border-cream/25 bg-ink/60 px-6 py-3.5 font-semibold text-cream backdrop-blur-md transition hover:border-cream/60"
           >
-            Run a study
+            Post a project
           </Link>
         </div>
       </div>

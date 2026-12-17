@@ -73,7 +73,7 @@ export default function Home() {
               that passes.
             </p>
             <span className="mt-8 inline-flex items-center gap-2 font-semibold text-gold transition group-hover:gap-4">
-              Run a study <span aria-hidden>→</span>
+              Post a project <span aria-hidden>→</span>
             </span>
           </Link>
         </div>
