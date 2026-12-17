@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/studio/StudioHome";
 import FundPanel from "./FundPanel";
 import { api, fmtCkb } from "@/lib/client";
 import { KIND_LABEL, REPORT_REASONS, answerText, hasOptions, type Check, type ReportReason, type StudyPrivate, type Submission } from "@/lib/types";
+import ShowMore from "@/components/app/ShowMore";
 
 const TONE: Record<Check["status"], string> = { pass: "#22a565", flag: "#f5b700", fail: "#e0492f" };
 const SUB_TONE: Record<Submission["status"], string> = { approved: "#22a565", review: "#f5b700", rejected: "#e0492f", started: "#b9b09c" };
@@ -175,6 +176,7 @@ export default function StudyManage() {
   const [open, setOpen] = useState<string | null>(null);
   const [reporting, setReporting] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "review">("all");
+  const [limit, setLimit] = useState(20);
   const [editing, setEditing] = useState(false);
   const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
   const [err, setErr] = useState("");
@@ -378,8 +380,9 @@ export default function StudyManage() {
               {filter === "review" ? "Nothing waiting for you." : "No submissions yet. Share the link to get started."}
             </div>
           ) : (
+            <>
             <ul className="mt-4 space-y-2">
-              {shown.map((s) => (
+              {shown.slice(0, limit).map((s) => (
                 <li key={s.id} className="panel overflow-hidden rounded-[20px]">
                   <button onClick={() => setOpen(open === s.id ? null : s.id)} className="flex w-full flex-wrap items-center gap-3 p-4 text-left">
                     <span className="h-8 w-1.5 rounded-full" style={{ background: SUB_TONE[s.status] }} />
@@ -470,6 +473,8 @@ export default function StudyManage() {
                 </li>
               ))}
             </ul>
+              <ShowMore rest={Math.max(0, shown.length - limit)} size={20} more={() => setLimit((l) => l + 20)} less={limit > 20 ? () => setLimit(20) : undefined} noun="more" />
+            </>
           )}
         </section>
 

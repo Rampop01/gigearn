@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import AppHeader from "@/components/app/AppHeader";
+import ShowMore, { usePaged } from "@/components/app/ShowMore";
 import KindArt from "@/components/studio/KindArt";
 import { api, fmtCkb } from "@/lib/client";
 import { KIND_LABEL, type StudyKind, type StudyPrivate } from "@/lib/types";
@@ -41,6 +42,7 @@ export default function StudioHome() {
       .catch((e: Error) => setErr(e.message));
   }, []);
 
+  const page = usePaged(studies ?? [], 9);
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-4 sm:px-6 lg:px-10 lg:pt-6">
       <AppHeader />
@@ -86,7 +88,7 @@ export default function StudioHome() {
 
       {!!studies?.length && (
         <section className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {studies.map((s, i) => {
+          {page.shown.map((s, i) => {
             const pct = Math.min(100, (s.filled / s.places) * 100);
             return (
               <Link
@@ -126,6 +128,7 @@ export default function StudioHome() {
           })}
         </section>
       )}
+      {!!studies?.length && <ShowMore rest={page.rest} size={9} more={page.more} less={page.less} noun="more projects" />}
     </main>
   );
 }

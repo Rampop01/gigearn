@@ -10,6 +10,7 @@ import { useMedia } from "@/lib/useMedia";
 import { useWallet } from "@/lib/wallet/WalletProvider";
 import WalletChip from "./WalletChip";
 import CashOut from "./CashOut";
+import ShowMore, { usePaged } from "@/components/app/ShowMore";
 import { FOOTER_DYES } from "@/lib/weave";
 import { KIND_LABEL, type Payout, type Study, type Submission } from "@/lib/types";
 
@@ -64,6 +65,8 @@ export default function WorkHome() {
   const done = useMemo(() => new Set(mine.map((m) => m.studyId)), [mine]);
   const available = (studies ?? []).filter((s) => !done.has(s.id) && s.filled < s.places);
   const waiting = mine.filter((m) => m.status === "review");
+  const jobs = usePaged(available, 8);
+  const paid = usePaged(all, 8);
   const total = payouts.reduce((s, p) => s + p.amount, 0);
   const shown = useCountUp(total);
   const avg = payouts.length ? payouts.reduce((s, p) => s + (p.seconds ?? 0), 0) / payouts.length : 0;
@@ -150,8 +153,8 @@ export default function WorkHome() {
               <span className="text-xs text-cream-dim">{studies ? `${available.length} open` : "Loading…"}</span>
             </div>
             <ul className="mt-4 grid gap-3 lg:mt-5 lg:grid-cols-2 lg:gap-4">
-              {available.map((t, i) => (
-                <li key={t.id} className="rise" style={{ animationDelay: `${0.2 + i * 0.06}s` }}>
+              {jobs.shown.map((t, i) => (
+                <li key={t.id} className="rise" style={{ animationDelay: `${0.2 + (i % 8) * 0.06}s` }}>
                   <Link
                     href={`/work/task/${t.id}`}
                     className="group panel woven flex h-full items-center gap-4 rounded-[22px] px-5 pb-4 pt-5 transition hover:-translate-y-0.5 active:scale-[0.98]"
@@ -181,6 +184,7 @@ export default function WorkHome() {
               ))}
               {studies && !available.length && <li className="panel rounded-[22px] p-8 text-center text-cream-dim lg:col-span-2">You&apos;ve done everything open right now. New projects appear here.</li>}
             </ul>
+            <ShowMore rest={jobs.rest} size={8} more={jobs.more} less={jobs.less} noun="more jobs" />
           </section>
 
           {waiting.length > 0 && (
@@ -210,7 +214,7 @@ export default function WorkHome() {
                 </p>
               )}
               <ul className="mt-3 divide-y divide-cream/8 overflow-hidden rounded-[22px] border border-cream/10">
-                {all.slice(0, 8).map((p) => (
+                {paid.shown.map((p) => (
                   <li key={p.id}>
                     <button onClick={() => setOpen(p)} className="flex w-full items-center gap-3 bg-night/60 px-4 py-3 text-left transition hover:bg-dusk/70">
                       <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: p.dye }} />
@@ -223,6 +227,7 @@ export default function WorkHome() {
                   </li>
                 ))}
               </ul>
+              <ShowMore rest={paid.rest} size={8} more={paid.more} less={paid.less} noun="more payouts" />
             </section>
           )}
         </div>
