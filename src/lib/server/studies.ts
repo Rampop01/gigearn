@@ -3,6 +3,7 @@ import { aiReview } from "./ai-review";
 import { all, get, newCompletionCode, newId, newStudyId, run } from "./db";
 import { verify } from "./verify";
 import { grant } from "@/lib/fiber/treasury";
+import { clean, parseStudy } from "./study-input";
 import { FEE_RATE, MIN_FUNDING_CKB, REPORT_REASONS, type Check, type Payout, type Question, type ReportReason, type Study, type StudyKind, type StudyPrivate, type Submission } from "@/lib/types";
 
 type Row = Record<string, unknown>;
@@ -146,6 +147,66 @@ export async function createStudy(owner: string, s: NewStudy): Promise<StudyPriv
     Date.now(),
   );
   return (await getStudy(id))!;
+}
+
+/*
+  Editing a project. A draft (not paid for yet) can change anything but its type: the amount to
+  pay is worked out from its reward and places when the researcher funds it. Once it's funded,
+  workers have answered at that price and to those questions, so only the wording can change:
+  title, organisation, summary, the text of each question (not its options or answer), and a
+  task's brief and criteria.
+*/
+export async function editStudy(owner: string, id: string, b: Partial<NewStudy>): Promise<StudyPrivate> {
+  const s = await getStudy(id);
+  if (!s || s.owner !== owner) throw new Error("Not found");
+  if (s.status === "closed") throw new Error("This project is closed");
+
+  if (!s.funded) {
+    const n = parseStudy({ ...b, kind: s.kind });
+    await run(
+      `UPDATE studies SET title = ?, org = ?, summary = ?, reward = ?, places = ?, minutes = ?, questions = ?, external_url = ?,
+        brief = ?, deliverable = ?, criteria = ?, review_mode = ?, on_fail = ? WHERE id = ? AND funded = 0`,
+      n.title,
+      n.org,
+      n.summary,
+      n.reward,
+      n.places,
+      n.minutes,
+      n.questions ? JSON.stringify(n.questions) : null,
+      n.externalUrl ?? null,
+      n.brief ?? null,
+      n.deliverable ?? null,
+      n.criteria ?? null,
+      n.reviewMode,
+      n.onFail === "reject" ? "reject" : "hold",
+      s.id,
+    );
+    return (await getStudy(s.id))!;
+  }
+
+  const title = b.title === undefined ? s.title : clean(b.title, 120);
+  if (title.length < 4) throw new Error("Give your project a title");
+  const given = Array.isArray(b.questions) ? b.questions : [];
+  const questions = (s.questions ?? []).map((q, i): Question => {
+    const g = given[i];
+    if (!g) return q;
+    const text = clean(g.text, 300) || q.text;
+    if (q.type === "scale" && g.type === "scale") return { ...q, text, min: clean(g.min, 40) || q.min, max: clean(g.max, 40) || q.max };
+    return { ...q, text };
+  });
+  const brief = s.kind === "job" && b.brief !== undefined ? clean(b.brief, 4000) : s.brief;
+  if (s.kind === "job" && (brief ?? "").length < 20) throw new Error("Describe the task in a few sentences");
+  await run(
+    "UPDATE studies SET title = ?, org = ?, summary = ?, questions = ?, brief = ?, criteria = ? WHERE id = ?",
+    title,
+    b.org === undefined ? s.org : clean(b.org, 80) || s.org,
+    b.summary === undefined ? s.summary : clean(b.summary, 300),
+    s.questions ? JSON.stringify(questions) : null,
+    brief ?? null,
+    b.criteria === undefined ? (s.criteria ?? null) : clean(b.criteria, 1000) || null,
+    s.id,
+  );
+  return (await getStudy(s.id))!;
 }
 
 export async function setStudyStatus(owner: string, id: string, status: "live" | "closed") {

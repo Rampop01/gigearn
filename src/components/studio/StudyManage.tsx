@@ -68,6 +68,86 @@ function ReportForm({ sub, onDone }: { sub: Submission; onDone: () => void }) {
   );
 }
 
+/** A live project's wording: title, organisation, summary, question text, a task's brief and criteria. */
+function EditWording({ study, onDone }: { study: StudyPrivate; onDone: (saved: boolean) => void }) {
+  const [title, setTitle] = useState(study.title);
+  const [org, setOrg] = useState(study.org);
+  const [summary, setSummary] = useState(study.summary);
+  const [questions, setQuestions] = useState(study.questions ?? []);
+  const [brief, setBrief] = useState(study.brief ?? "");
+  const [criteria, setCriteria] = useState(study.criteria ?? "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const input = "mt-1 w-full rounded-xl border border-cream/12 bg-night/70 px-3 py-2.5 outline-none focus:border-gold/60";
+
+  const save = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      await api(`/api/studies/${study.id}`, { method: "PUT", body: { title, org, summary, questions, brief, criteria } });
+      onDone(true);
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/70 backdrop-blur-sm sm:items-center sm:p-6" onClick={() => !busy && onDone(false)}>
+      <div className="rise panel max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-[30px] p-6 sm:rounded-[30px] sm:p-8" onClick={(e) => e.stopPropagation()}>
+        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-cream-dim">Edit wording</p>
+        <p className="mt-2 text-sm text-cream/70">
+          Workers have already answered at this price and to these questions, so you can fix wording here but not change the reward, places, options or answers. For bigger changes, close this project (unused budget comes back to you) and create a new one.
+        </p>
+        <div className="mt-6 space-y-4 text-sm">
+          <label className="block">
+            <span className="text-cream-dim">Title</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className={input} />
+          </label>
+          <label className="block">
+            <span className="text-cream-dim">Organisation</span>
+            <input value={org} onChange={(e) => setOrg(e.target.value)} maxLength={80} className={input} />
+          </label>
+          <label className="block">
+            <span className="text-cream-dim">Summary</span>
+            <textarea value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={300} rows={2} className={input} />
+          </label>
+          {questions.map((q, i) => (
+            <label key={q.id} className="block">
+              <span className="text-cream-dim">
+                Question {i + 1}
+                {q.type === "single" ? ` · options: ${q.options.join(", ")}` : ""}
+              </span>
+              <input value={q.text} onChange={(e) => setQuestions((qs) => qs.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} maxLength={300} className={input} />
+            </label>
+          ))}
+          {study.kind === "job" && (
+            <label className="block">
+              <span className="text-cream-dim">Task brief</span>
+              <textarea value={brief} onChange={(e) => setBrief(e.target.value)} maxLength={4000} rows={5} className={input} />
+            </label>
+          )}
+          {(study.kind === "job" || study.criteria) && (
+            <label className="block">
+              <span className="text-cream-dim">What a good submission looks like</span>
+              <textarea value={criteria} onChange={(e) => setCriteria(e.target.value)} maxLength={1000} rows={3} className={input} />
+            </label>
+          )}
+        </div>
+        {err && <p className="mt-4 text-sm text-madder">{err}</p>}
+        <div className="mt-6 flex gap-2">
+          <button disabled={busy} onClick={() => void save()} className="rounded-full bg-gold px-6 py-3 font-bold text-ink disabled:opacity-50">
+            {busy ? "Saving…" : "Save changes"}
+          </button>
+          <button disabled={busy} onClick={() => onDone(false)} className="rounded-full border border-cream/20 px-6 py-3">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Copy({ text, label }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
@@ -95,6 +175,7 @@ export default function StudyManage() {
   const [open, setOpen] = useState<string | null>(null);
   const [reporting, setReporting] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "review">("all");
+  const [editing, setEditing] = useState(false);
   const [origin] = useState(() => (typeof window === "undefined" ? "" : window.location.origin));
   const [err, setErr] = useState("");
 
@@ -234,6 +315,21 @@ export default function StudyManage() {
           <Copy text={study.id} />
         </div>
       </section>
+
+      {study.status === "draft" && !study.funded && (
+        <Link href={`/studio/new?edit=${study.id}`} className="mt-6 inline-block rounded-full border border-cream/20 px-5 py-2.5 text-sm font-semibold hover:border-gold/60">
+          Edit project
+        </Link>
+      )}
+      {editing && (
+        <EditWording
+          study={study}
+          onDone={(saved) => {
+            setEditing(false);
+            if (saved) void load();
+          }}
+        />
+      )}
 
       {study.status === "draft" && (
         <section className="rise mt-8">
@@ -435,6 +531,11 @@ export default function StudyManage() {
                   <p className="mt-1 text-gold">{study.refund.note ?? "Refund on its way"}</p>
                 )}
               </div>
+            )}
+            {study.status === "live" && (
+              <button onClick={() => setEditing(true)} className="mt-4 w-full rounded-full border border-cream/20 py-2.5 font-semibold">
+                Edit wording
+              </button>
             )}
             {study.status === "live" && (
               <button disabled={closing} onClick={() => void toggle("closed")} className="mt-4 w-full rounded-full border border-cream/20 py-2.5 font-semibold disabled:opacity-50">

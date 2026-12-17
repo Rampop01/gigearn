@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AppHeader from "@/components/app/AppHeader";
 import KindArt from "@/components/studio/KindArt";
 import { KINDS } from "@/components/studio/StudioHome";
@@ -31,7 +31,10 @@ export default function NewProject() {
   const router = useRouter();
   const params = useSearchParams();
   const initial = (["survey", "external", "job"] as const).find((k) => k === params.get("kind"));
-  const [step, setStep] = useState(initial ? 1 : 0);
+  // ?edit=GE-XXXXX reopens an unpaid draft in this form
+  const editId = params.get("edit");
+  const [step, setStep] = useState(initial || editId ? 1 : 0);
+  const [loading, setLoading] = useState(!!editId);
   const [kind, setKind] = useState<StudyKind>(initial ?? "survey");
   const [title, setTitle] = useState("");
   const [org, setOrg] = useState("");
@@ -49,6 +52,34 @@ export default function NewProject() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
+  useEffect(() => {
+    if (!editId) return;
+    void api<{ study: StudyPrivate; owner: boolean }>(`/api/studies/${editId}`)
+      .then(({ study: s, owner }) => {
+        if (!owner) throw new Error("Only the project's owner can edit it");
+        if (s.funded) {
+          router.replace(`/studio/${s.id}`);
+          return;
+        }
+        setKind(s.kind);
+        setTitle(s.title);
+        setOrg(s.org);
+        setSummary(s.summary);
+        if (s.questions?.length) setQuestions(s.questions);
+        setExternalUrl(s.externalUrl ?? "");
+        setBrief(s.brief ?? "");
+        setDeliverable(s.deliverable === "link" ? "link" : "text");
+        setCriteria(s.criteria ?? "");
+        setReward(s.reward);
+        setPlaces(s.places);
+        setMinutes(s.minutes);
+        setReviewMode(s.reviewMode);
+        setOnFail(s.onFail);
+        setLoading(false);
+      })
+      .catch((e) => setErr((e as Error).message));
+  }, [editId, router]);
+
   const accent = KINDS.find((k) => k.kind === kind)!.accent;
   const subtotal = reward * places;
   const fee = Math.round(subtotal * FEE_RATE * 100) / 100;
@@ -65,7 +96,8 @@ export default function NewProject() {
     setBusy(true);
     setErr("");
     try {
-      const { study } = await api<{ study: StudyPrivate }>("/api/studies", {
+      const { study } = await api<{ study: StudyPrivate }>(editId ? `/api/studies/${editId}` : "/api/studies", {
+        method: editId ? "PUT" : "POST",
         body: { kind, title, org, summary, reward, places, minutes, questions, externalUrl, brief, deliverable, criteria, reviewMode, onFail, tag: KINDS.find((k) => k.kind === kind)!.examples.split(" · ")[0] },
       });
       // saved as a draft; its page takes the payment and publishes it once the chain confirms
@@ -78,6 +110,15 @@ export default function NewProject() {
 
   const updateQ = (i: number, q: Question) => setQuestions((qs) => qs.map((x, j) => (j === i ? q : x)));
 
+  if (loading) {
+    return (
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-4 sm:px-6 lg:px-10 lg:pt-6">
+        <AppHeader />
+        <p className={`mt-16 ${err ? "text-madder" : "text-cream-dim"}`}>{err || "Loading your draft…"}</p>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-4 sm:px-6 lg:px-10 lg:pt-6">
       <AppHeader />
@@ -89,7 +130,7 @@ export default function NewProject() {
             {STEPS.map((s, i) => (
               <li key={s} className="flex-1 lg:flex-none">
                 <button
-                  disabled={i > step || (i > 1 && !contentOk)}
+                  disabled={i > step || (i > 1 && !contentOk) || (i === 0 && !!editId)}
                   onClick={() => setStep(i)}
                   className="group flex w-full flex-col gap-2 rounded-2xl p-2 text-left transition disabled:cursor-not-allowed lg:flex-row lg:items-center lg:gap-4 lg:p-3 lg:hover:bg-cream/5"
                 >
@@ -397,7 +438,7 @@ export default function NewProject() {
                   onClick={publish}
                   className="mt-5 w-full rounded-full bg-gold py-4 font-display text-lg font-extrabold text-ink disabled:opacity-50"
                 >
-                  {busy ? "Saving…" : "Continue to payment"}
+                  {busy ? "Saving…" : editId ? "Save changes" : "Continue to payment"}
                 </button>
                 <button onClick={() => setStep(2)} className="mt-3 w-full text-sm text-cream-dim">
                   ← Back

@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { getStudy, mySubmission, publicStudy, setStudyStatus } from "@/lib/server/studies";
+import { editStudy, getStudy, mySubmission, publicStudy, setStudyStatus, type NewStudy } from "@/lib/server/studies";
 import { bad, body, uid } from "@/lib/server/http";
 
 export async function GET(req: Request, ctx: RouteContext<"/api/studies/[id]">) {
@@ -14,6 +14,21 @@ export async function GET(req: Request, ctx: RouteContext<"/api/studies/[id]">) 
     owner,
     submission: me ? await mySubmission(s.id, me) : null,
   });
+}
+
+/** Edit the project: anything while it's a draft, only the wording once it's funded (see editStudy). */
+export async function PUT(req: Request, ctx: RouteContext<"/api/studies/[id]">) {
+  const me = uid(req);
+  if (!me) return bad("Missing user", 401);
+  const { id } = await ctx.params;
+  const b = await body<Partial<NewStudy>>(req);
+  if (!b) return bad("Invalid JSON");
+  try {
+    return Response.json({ study: await editStudy(me, id, b) });
+  } catch (e) {
+    const m = (e as Error).message;
+    return bad(m, m === "Not found" ? 404 : 400);
+  }
 }
 
 export async function PATCH(req: Request, ctx: RouteContext<"/api/studies/[id]">) {
