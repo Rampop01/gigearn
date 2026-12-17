@@ -503,22 +503,30 @@ export async function listSubmissions(owner: string, studyId: string): Promise<S
 
 /** Requester decision on a held submission. Approving pays the worker. */
 /** Tell the worker how their submission went (unless it was paid: that notifies when the money lands) and the researcher if it needs them. */
+/** "Some reason." -> "Some reason", so it can sit inside a longer sentence. */
+const bare = (t: string) => t.trim().replace(/[.\s]+$/, "");
+
 async function notifySubmitted(sub: Submission, study: StudyPrivate) {
   if (sub.status === "review") {
     await notify(sub.worker, `held:${sub.id}`, {
       title: "Your answer is waiting for review",
-      body: `“${study.title}”: ${sub.reason ?? "a check needs the researcher to look"}. If they approve it, you're paid straight away.`,
+      body: `“${study.title}”: ${bare(sub.reason ?? "a check needs the researcher to look")}. If they approve it, you're paid straight away.`,
       href: `/work/task/${study.id}`,
     });
     await notify(study.owner, `needs:${sub.id}`, {
       title: "An answer needs your decision",
-      body: `On “${study.title}”: ${sub.reason ?? "a check flagged it"}. Release or reject it.`,
+      body: `On “${study.title}”: ${bare(
+        sub.checks
+          .filter((c) => c.status !== "pass")
+          .map((c) => `${c.label}: ${c.detail}`)
+          .join("; ") || "a check flagged it",
+      )}. Release or reject it.`,
       href: `/studio/${study.id}`,
     });
   } else if (sub.status === "rejected") {
     await notify(sub.worker, `rejected:${sub.id}`, {
       title: "Your answer wasn't approved",
-      body: `“${study.title}”: ${sub.reason ?? "it didn't pass the checks"}. You can ask the researcher to look again.`,
+      body: `“${study.title}”: ${bare(sub.reason ?? "it didn't pass the checks")}. You can ask the researcher to look again.`,
       href: `/work/task/${study.id}`,
     });
   }
@@ -572,6 +580,12 @@ export async function decide(owner: string, submissionId: string, approve: boole
   const updated = (await submissionById(sub.id))!;
   if (changed === 1 && approve) {
     const p = await payout(updated, study);
+    if (p?.status !== "succeeded")
+      await notify(updated.worker, `approved:${sub.id}`, {
+        title: asked ? "Your review request was approved" : "The researcher approved your answer",
+        body: `“${study.title}”: ${study.reward} CKB is yours. It arrives as soon as your wallet is online.`,
+        href: `/work/task/${study.id}`,
+      });
     await notifyIfFilled(study.id);
     return { ...updated, payout: p };
   }
