@@ -75,7 +75,7 @@ export default function TaskFlow() {
         </header>
 
         {finished ? (
-          <Result study={study} sub={sub} />
+          <Result study={study} sub={sub} onChange={setSub} />
         ) : study.kind === "survey" ? (
           <Survey study={study} onStart={start} onSubmit={(answers) => submit({ answers })} />
         ) : study.kind === "external" ? (
@@ -343,7 +343,7 @@ function Job({ study, sub, onStart, onSubmit }: { study: Study; sub: Submission 
 
 /* ------------------------------------------------------------ result / done */
 
-function Result({ study, sub }: { study: Study; sub: Submission }) {
+function Result({ study, sub, onChange }: { study: Study; sub: Submission; onChange: (s: Submission) => void }) {
   // the wallet reports payouts every few seconds, so a payout on its way flips to paid here
   const wallet = useWallet();
   const payout = wallet?.payouts?.find((p) => p.submissionId === sub.id) ?? sub.payout;
@@ -372,11 +372,87 @@ function Result({ study, sub }: { study: Study; sub: Submission }) {
           </span>
         ))}
       </div>
+      {(sub.status === "review" || sub.status === "rejected" || sub.appeal) && <AskReview sub={sub} onChange={onChange} />}
       <Link href="/work" className="mt-10 inline-block rounded-full bg-gold px-6 py-3.5 font-bold text-ink">
         Find more projects
       </Link>
       <span className="sr-only">{study.id}</span>
     </section>
+  );
+}
+
+/** Ask the researcher to look again (once), and see what they decided. */
+function AskReview({ sub, onChange }: { sub: Submission; onChange: (s: Submission) => void }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const a = sub.appeal;
+
+  if (a) {
+    return (
+      <div className="mt-8 max-w-xl rounded-2xl border border-cream/10 p-4 text-sm">
+        <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-cream-dim">Your review request</p>
+        <p className="mt-2 whitespace-pre-wrap text-cream/80">&ldquo;{a.note}&rdquo;</p>
+        {!a.doneAt ? (
+          <p className="mt-3 text-gold">Waiting for the researcher. If they approve it, you&apos;re paid straight away.</p>
+        ) : sub.status === "approved" ? (
+          <p className="mt-3 text-kente">The researcher approved it after your request.</p>
+        ) : (
+          <p className="mt-3 text-cream/75">
+            The researcher kept the rejection: <span className="text-cream">{a.reply ?? sub.reason}</span>
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const send = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await api<{ submission: Submission }>(`/api/submissions/${sub.id}/appeal`, { body: { note } });
+      onChange({ ...sub, ...r.submission, payout: sub.payout });
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setBusy(false);
+  };
+
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} className="mt-8 block text-sm font-semibold text-gold underline-offset-4 hover:underline">
+        Think this is wrong? Ask the researcher to look again
+      </button>
+    );
+  }
+  return (
+    <div className="mt-8 max-w-xl">
+      <label htmlFor="appeal" className="text-sm text-cream-dim">
+        Tell the researcher why your work should pass. You can ask once.
+      </label>
+      <textarea
+        id="appeal"
+        value={note}
+        maxLength={500}
+        onChange={(e) => setNote(e.target.value)}
+        rows={4}
+        placeholder="For example: the question asked for one word, so my answer is short."
+        className="mt-2 w-full rounded-2xl border border-cream/15 bg-night/70 p-4 outline-none focus:border-gold/60"
+      />
+      <div className="mt-1 flex justify-between text-xs text-cream-dim">
+        <span className="text-madder">{err}</span>
+        <span>{note.trim().length}/500</span>
+      </div>
+      <div className="mt-3 flex gap-2">
+        <button disabled={busy || note.trim().length < 10} onClick={() => void send()} className="rounded-full bg-gold px-5 py-2.5 font-bold text-ink disabled:opacity-40">
+          {busy ? "Sending" : "Send to the researcher"}
+        </button>
+        <button onClick={() => setOpen(false)} className="rounded-full border border-cream/20 px-5 py-2.5 text-sm">
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 }
 

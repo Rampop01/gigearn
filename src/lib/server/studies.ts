@@ -170,6 +170,8 @@ async function closeAndRefund(s: StudyPrivate) {
     s.id,
   );
   if (n?.review) throw new Error(`Decide the ${n.review} submission${n.review > 1 ? "s" : ""} on hold first. ${n.review > 1 ? "They" : "It"} may still need the budget`);
+  const asks = (await get<{ n: number }>("SELECT COUNT(*) AS n FROM submissions WHERE study_id = ? AND status = 'rejected' AND appeal_at IS NOT NULL AND appeal_done_at IS NULL", s.id))?.n ?? 0;
+  if (asks) throw new Error(`Answer the ${asks} review request${asks > 1 ? "s" : ""} first. A worker asked you to look again, and approving may still need the budget`);
   await run("UPDATE studies SET status = 'closed' WHERE id = ?", s.id);
   if (!s.funded || !s.fundFrom || s.refund?.tx) return;
 
@@ -206,6 +208,9 @@ function toSubmission(r: Row): Submission {
     reason: (r.reason as string) ?? undefined,
     startedAt: r.started_at as number,
     submittedAt: (r.submitted_at as number) ?? undefined,
+    appeal: r.appeal
+      ? { note: r.appeal as string, at: r.appeal_at as number, reply: (r.appeal_reply as string) ?? undefined, doneAt: (r.appeal_done_at as number) ?? undefined }
+      : undefined,
   };
 }
 
@@ -425,16 +430,45 @@ export async function listSubmissions(owner: string, studyId: string): Promise<S
 }
 
 /** Requester decision on a held submission. Approving pays the worker. */
+/*
+  A worker whose submission is on hold or rejected can ask the researcher to look again, once,
+  with a short message. The researcher then approves (the worker is paid over Fiber as usual) or
+  keeps the rejection with a reply the worker sees. See decide().
+*/
+export async function requestReview(worker: string, submissionId: string, note: string): Promise<Submission> {
+  const sub = await submissionById(submissionId);
+  if (!sub || sub.worker !== worker) throw new Error("Not found");
+  if (sub.status !== "review" && sub.status !== "rejected") throw new Error("Only a held or rejected submission can be reviewed again");
+  if (sub.appeal) throw new Error("You already asked for a review of this one");
+  const text = note.trim();
+  if (text.length < 10) throw new Error("Tell the researcher a little more (at least 10 characters)");
+  if (text.length > 500) throw new Error("Keep it under 500 characters");
+  const study = await getStudy(sub.studyId);
+  if (!study) throw new Error("Not found");
+  if (sub.status === "rejected" && (study.status !== "live" || study.refund)) throw new Error("This project has closed, so it can't be reviewed again");
+  await run("UPDATE submissions SET appeal = ?, appeal_at = ? WHERE id = ? AND appeal_at IS NULL", text, Date.now(), sub.id);
+  return (await submissionById(sub.id))!;
+}
+
 export async function decide(owner: string, submissionId: string, approve: boolean, reason?: string): Promise<Submission> {
   const sub = await submissionById(submissionId);
   if (!sub) throw new Error("Not found");
   const study = await getStudy(sub.studyId);
   if (!study || study.owner !== owner) throw new Error("Not found");
-  if (sub.status !== "review") return { ...sub, payout: await getPayoutFor(sub.id) };
+  const asked = sub.appeal && !sub.appeal.doneAt;
+  if (sub.status !== "review" && !(sub.status === "rejected" && asked)) return { ...sub, payout: await getPayoutFor(sub.id) };
   if (!approve && (reason?.trim().length ?? 0) < 5) throw new Error("Tell the worker why you're rejecting it");
+  if (approve && sub.status === "rejected") {
+    // a rejected answer gave its place back: approving it needs a free place and the budget still here
+    if (study.refund) throw new Error("This project's unused budget was already refunded");
+    if (study.filled >= study.places) throw new Error("All places are taken, so there's no budget left to pay this one");
+  }
   const status = approve ? "approved" : "rejected";
-  const why = approve ? "Released by the researcher." : reason?.trim() || "Rejected by the researcher.";
-  const changed = await run("UPDATE submissions SET status = ?, reason = ? WHERE id = ? AND status = 'review'", status, why, sub.id);
+  const why = approve ? (sub.status === "rejected" ? "Approved after review by the researcher." : "Released by the researcher.") : reason?.trim() || "Rejected by the researcher.";
+  const changed = await run(
+    `UPDATE submissions SET status = ?, reason = ?${asked ? ", appeal_done_at = ?, appeal_reply = ?" : ""} WHERE id = ? AND status = ?${asked ? " AND appeal_done_at IS NULL" : ""}`,
+    ...(asked ? [status, why, Date.now(), approve ? null : why, sub.id, sub.status] : [status, why, sub.id, sub.status]),
+  );
   const updated = (await submissionById(sub.id))!;
   if (changed === 1 && approve) return { ...updated, payout: await payout(updated, study) };
   return { ...updated, payout: await getPayoutFor(updated.id) };

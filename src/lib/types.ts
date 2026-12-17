@@ -56,6 +56,8 @@ export type Submission = {
   startedAt: number;
   submittedAt?: number;
   payout?: Payout;
+  /** The worker asked the researcher to look again. doneAt is set once the researcher decided. */
+  appeal?: { note: string; at: number; reply?: string; doneAt?: number };
   /** Set when the researcher reported this worker over this submission (owner view only). */
   report?: { reason: ReportReason; note?: string };
 };

@@ -118,12 +118,12 @@ export default function StudyManage() {
     };
   }, [load]);
 
-  async function decide(sid: string, approve: boolean) {
+  async function decide(sid: string, approve: boolean, reply = false) {
     let reason: string | undefined;
     if (!approve) {
       // the worker always sees why: no reason, no rejection
       for (;;) {
-        const r = prompt("Tell the worker why you're rejecting it. They will see this:");
+        const r = prompt(reply ? "Reply to the worker's request. Tell them why it stays rejected:" : "Tell the worker why you're rejecting it. They will see this:");
         if (r === null) return;
         if (r.trim().length >= 5) {
           reason = r.trim();
@@ -192,7 +192,9 @@ export default function StudyManage() {
       </main>
     );
 
-  const review = subs.filter((s) => s.status === "review");
+  const asked = (s: Submission) => !!s.appeal && !s.appeal.doneAt;
+  // held answers, and rejected ones whose worker asked for another look
+  const review = subs.filter((s) => s.status === "review" || (s.status === "rejected" && asked(s)));
   const paid = subs.filter((s) => s.status === "approved").length * study.reward;
   const workerLink = `${origin}/work/task/${study.id}`;
   const shown = filter === "review" ? review : subs;
@@ -250,7 +252,7 @@ export default function StudyManage() {
         {[
           ["Places filled", `${study.filled}/${study.places}`],
           ["Approved & paid", String(study.approved)],
-          ["On hold", String(review.length)],
+          ["Needs you", String(review.length)],
           ["Paid out", `${fmtCkb(paid)} CKB`],
         ].map(([k, v]) => (
           <div key={k} className="panel woven rounded-[22px] p-5">
@@ -267,7 +269,7 @@ export default function StudyManage() {
             <div className="flex rounded-full bg-night p-1 text-sm">
               {(["all", "review"] as const).map((f) => (
                 <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 font-semibold ${filter === f ? "bg-cream text-ink" : "text-cream-dim"}`}>
-                  {f === "all" ? `All (${subs.length})` : `On hold (${review.length})`}
+                  {f === "all" ? `All (${subs.length})` : `Needs you (${review.length})`}
                 </button>
               ))}
             </div>
@@ -295,6 +297,7 @@ export default function StudyManage() {
                     <span className="ml-auto rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: `${SUB_TONE[s.status]}1f`, color: SUB_TONE[s.status] }}>
                       {SUB_LABEL[s.status]}
                     </span>
+                    {asked(s) && <span className="rounded-full bg-gold/15 px-2.5 py-1 text-xs font-semibold text-gold">Review requested</span>}
                     <span className="text-xs text-cream-dim">{s.submittedAt ? new Date(s.submittedAt).toLocaleString() : ""}</span>
                   </button>
                   {open === s.id && (
@@ -319,6 +322,27 @@ export default function StudyManage() {
                       )}
                       {study.kind === "external" && <p className="mt-3">Code entered: <code className="font-mono text-gold">{s.code}</code></p>}
                       {study.kind === "job" && <p className="mt-3 whitespace-pre-wrap rounded-2xl bg-night/70 p-4">{s.proof}</p>}
+                      {s.appeal && (
+                        <div className="mt-4 rounded-2xl border border-gold/30 bg-gold/5 p-4">
+                          <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-gold">The worker asked you to look again</p>
+                          <p className="mt-2 whitespace-pre-wrap">&ldquo;{s.appeal.note}&rdquo;</p>
+                          {s.appeal.doneAt && (
+                            <p className="mt-2 text-xs text-cream-dim">
+                              {s.status === "approved" ? "You approved it after the request." : `You kept the rejection: ${s.appeal.reply ?? s.reason ?? ""}`}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {s.status === "rejected" && asked(s) && (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <button onClick={() => void decide(s.id, true)} className="rounded-full bg-gold px-5 py-2.5 font-bold text-ink">
+                            Approve and pay {fmtCkb(study.reward)} CKB
+                          </button>
+                          <button onClick={() => void decide(s.id, false, true)} className="rounded-full border border-madder/50 px-5 py-2.5 font-semibold text-madder">
+                            Keep rejected
+                          </button>
+                        </div>
+                      )}
                       {s.status === "review" && (
                         <div className="mt-4 flex flex-wrap gap-2">
                           <button onClick={() => void decide(s.id, true)} className="rounded-full bg-gold px-5 py-2.5 font-bold text-ink">

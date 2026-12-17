@@ -106,6 +106,11 @@ const SCHEMA = `
   ALTER TABLE studies ADD COLUMN IF NOT EXISTS refund_tx TEXT;
   ALTER TABLE studies ADD COLUMN IF NOT EXISTS refunded_at BIGINT;   -- set when a refund is claimed, before it is sent
   ALTER TABLE studies ADD COLUMN IF NOT EXISTS refund_note TEXT;
+  -- a worker asking the researcher to look again at a held or rejected submission (once each)
+  ALTER TABLE submissions ADD COLUMN IF NOT EXISTS appeal TEXT;            -- the worker's message
+  ALTER TABLE submissions ADD COLUMN IF NOT EXISTS appeal_at BIGINT;
+  ALTER TABLE submissions ADD COLUMN IF NOT EXISTS appeal_reply TEXT;      -- the researcher's answer, if they kept the rejection
+  ALTER TABLE submissions ADD COLUMN IF NOT EXISTS appeal_done_at BIGINT;
   -- JoyID sign-in: one account per JoyID address
   CREATE TABLE IF NOT EXISTS accounts (
     uid TEXT PRIMARY KEY,                     -- a_ + 24 hex characters
