@@ -30,9 +30,9 @@ export default function HeddleShowcase() {
     <div className="panel woven rounded-[28px] p-5 sm:p-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-cream-dim">The four heddles</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-cream-dim">Four checks, in seconds</p>
           <h3 className="mt-2 max-w-lg font-display text-3xl font-extrabold leading-none tracking-tight [font-stretch:85%] sm:text-5xl">
-            Every answer is a thread. <span className="font-serif font-normal italic text-gold">Only true ones get woven.</span>
+            Every answer is checked. <span className="font-serif font-normal italic text-gold">Only real ones get paid.</span>
           </h3>
         </div>
         <div

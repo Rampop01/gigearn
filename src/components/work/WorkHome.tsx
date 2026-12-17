@@ -97,7 +97,7 @@ export default function WorkHome() {
             <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-cream-dim">You&apos;ve earned</p>
             <p className="text-right text-xs text-cream/70">
               <span className="font-display text-sm font-bold text-cream">Your cloth</span>
-              <span className="hidden sm:inline"> · {payouts.length ? "tap a band for its receipt" : "each payout weaves a band"}</span>
+              <span> · {payouts.length ? "each stripe is a payout, tap one for its receipt" : "every payout adds a stripe"}</span>
             </p>
           </div>
 

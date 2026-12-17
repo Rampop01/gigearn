@@ -54,8 +54,8 @@ export default function Home() {
               <span className="font-serif font-normal italic">woven into cloth.</span>
             </h3>
             <p className="mt-4 max-w-md text-cream/70">
-              Every payout adds a band to your personal cloth, in the colour of the study you answered. Tap any band
-              to see its receipt.
+              Every payout adds a coloured stripe to your earnings, in the colour of the project you did. Tap any
+              stripe to see its receipt.
             </p>
             <span className="mt-8 inline-flex items-center gap-2 font-semibold text-gold transition group-hover:gap-4">
               Start earning <span aria-hidden>→</span>

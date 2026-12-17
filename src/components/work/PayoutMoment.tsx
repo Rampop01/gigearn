@@ -134,7 +134,7 @@ export default function PayoutMoment({
               ) : phase === "error" ? (
                 "Something went wrong."
               ) : (
-                "Weaving your thread"
+                "Checking your work"
               )}
             </h2>
             {phase !== "error" && phase !== "waiting" && (
@@ -204,7 +204,7 @@ export default function PayoutMoment({
               className="rise mb-10 mt-auto w-full max-w-sm rounded-full bg-gold py-4 font-display text-lg font-extrabold text-ink"
               style={{ animationDelay: "0.6s" }}
             >
-              Weave it into my cloth
+              Add it to my earnings
             </button>
           </div>
         )}
