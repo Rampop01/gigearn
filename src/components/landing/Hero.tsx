@@ -24,7 +24,7 @@ export default function Hero() {
   const row = SAMPLE[i];
 
   return (
-    <section data-theme="dark" className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
+    <section className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
       <LoomCanvas className="absolute inset-0 h-full w-full" fell={0.78} rowMs={850} />
 
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 pt-5 sm:px-8">
@@ -65,7 +65,7 @@ export default function Hero() {
           </span>
         </h1>
         <p
-          className="rise mt-6 max-w-md text-base leading-relaxed text-cream/85 [text-shadow:0_1px_12px_rgba(5,5,6,0.9)] sm:text-lg"
+          className="rise mt-6 max-w-md text-base leading-relaxed text-cream/85 [text-shadow:0_1px_12px_var(--indigo-950)] sm:text-lg"
           style={{ animationDelay: "0.5s" }}
         >
           Answer surveys, test apps, label data. Every piece of work is checked, and the moment it passes, the

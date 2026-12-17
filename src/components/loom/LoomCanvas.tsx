@@ -11,6 +11,13 @@ const ROW_SEQUENCE = [
   DYES.cream,
 ] as string[];
 
+/** Canvas colours for each theme (a canvas can't read CSS variables). */
+const GROUND = {
+  dark: { glow: "#1e1e25", mid: "#0c0c0f", edge: "#050506", cloth: "#16161b", page: "5,5,6" },
+  light: { glow: "#fffdf6", mid: "#f6f1e7", edge: "#f6f1e7", cloth: "#e6ddcb", page: "246,241,231" },
+};
+const ground = () => GROUND[document.documentElement.dataset.theme === "light" ? "light" : "dark"];
+
 type Pulse = { c: number; y: number; v: number; dye: string };
 type Ring = { x: number; y: number; t: number; dye: string };
 
@@ -239,12 +246,13 @@ export default function LoomCanvas({ className, fell = 0.6, rowMs = 900, pulseSi
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
+      const g0 = ground();
 
       // backdrop: indigo resist-dye glow
       const bg = ctx.createRadialGradient(W * 0.5, fellY, 0, W * 0.5, fellY, Math.max(W, H) * 0.8);
-      bg.addColorStop(0, "#1e1e25");
-      bg.addColorStop(0.55, "#0c0c0f");
-      bg.addColorStop(1, "#050506");
+      bg.addColorStop(0, g0.glow);
+      bg.addColorStop(0.55, g0.mid);
+      bg.addColorStop(1, g0.edge);
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
@@ -252,9 +260,9 @@ export default function LoomCanvas({ className, fell = 0.6, rowMs = 900, pulseSi
 
       // soften the threads behind the text column so copy stays readable
       const scrim = ctx.createRadialGradient(W * 0.2, fellY * 0.55, 0, W * 0.2, fellY * 0.55, Math.max(W * 0.55, 420));
-      scrim.addColorStop(0, "rgba(5,5,6,0.78)");
-      scrim.addColorStop(0.6, "rgba(5,5,6,0.45)");
-      scrim.addColorStop(1, "rgba(5,5,6,0)");
+      scrim.addColorStop(0, `rgba(${g0.page},0.78)`);
+      scrim.addColorStop(0.6, `rgba(${g0.page},0.45)`);
+      scrim.addColorStop(1, `rgba(${g0.page},0)`);
       ctx.fillStyle = scrim;
       ctx.fillRect(0, 0, W, fellY);
 
@@ -289,7 +297,7 @@ export default function LoomCanvas({ className, fell = 0.6, rowMs = 900, pulseSi
       }
 
       // cloth ground, then committed rows + the row being woven
-      ctx.fillStyle = "#16161b";
+      ctx.fillStyle = g0.cloth;
       ctx.fillRect(0, fellTop, W, H - fellTop);
       ctx.drawImage(cloth, 0, fellY + scroll - 0, cols * cw, cloth.height / dpr);
       const wv = e * cols * cw;
@@ -316,13 +324,13 @@ export default function LoomCanvas({ className, fell = 0.6, rowMs = 900, pulseSi
 
       // fade the cloth into the page bottom & sides
       const fade = ctx.createLinearGradient(0, H * 0.78, 0, H);
-      fade.addColorStop(0, "rgba(5,5,6,0)");
-      fade.addColorStop(1, "rgba(5,5,6,1)");
+      fade.addColorStop(0, `rgba(${g0.page},0)`);
+      fade.addColorStop(1, `rgba(${g0.page},1)`);
       ctx.fillStyle = fade;
       ctx.fillRect(0, H * 0.78, W, H * 0.22);
       const top = ctx.createLinearGradient(0, 0, 0, H * 0.45);
-      top.addColorStop(0, "rgba(5,5,6,0.92)");
-      top.addColorStop(1, "rgba(5,5,6,0)");
+      top.addColorStop(0, `rgba(${g0.page},0.92)`);
+      top.addColorStop(1, `rgba(${g0.page},0)`);
       ctx.fillStyle = top;
       ctx.fillRect(0, 0, W, H * 0.45);
     }
