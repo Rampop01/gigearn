@@ -32,7 +32,7 @@ export default function AccountChip() {
     return (
       // a full page load, not <Link>: the Earn pages are cross-origin isolated for the Fiber node,
       // and a client-side move would carry that isolation to /signin and cut off the JoyID popup
-      <a href={`/signin?next=${encodeURIComponent(path)}`} className="rounded-full border border-cream/20 px-3 py-1.5 text-xs font-semibold hover:border-gold/60">
+      <a href={`/signin?next=${encodeURIComponent(path)}`} className="whitespace-nowrap rounded-full border border-cream/20 px-3 py-1.5 text-xs font-semibold hover:border-gold/60">
         Sign in
       </a>
     );
