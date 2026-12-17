@@ -8,7 +8,7 @@ import { KINDS } from "@/components/studio/StudioHome";
 import { api } from "@/lib/client";
 import { useSaved } from "@/lib/useSaved";
 import { FEE_RATE, hasOptions, type Question, type StudyKind, type StudyPrivate } from "@/lib/types";
-import { CODE_HINT, CODE_OK } from "@/lib/ids";
+import { CODE_HINT, CODE_OK, confirmationText, newCode } from "@/lib/ids";
 
 const STEPS = ["Type", "Content", "People & pay", "Review & fund"];
 
@@ -63,6 +63,18 @@ export default function NewProject() {
   const [questions, setQuestions] = useState<Question[]>(TEMPLATE);
   const [externalUrl, setExternalUrl] = useState("");
   const [ownCode, setOwnCode] = useState("");
+  const [copied, setCopied] = useState("");
+  // an outside survey always starts with a ready-made code (after any saved form is restored)
+  useEffect(() => {
+    if (kind !== "external" || ownCode) return;
+    const t = setTimeout(() => setOwnCode((c) => c || newCode()), 60);
+    return () => clearTimeout(t);
+  }, [kind, ownCode]);
+  function copy(what: string, text: string) {
+    void navigator.clipboard?.writeText(text);
+    setCopied(what);
+    setTimeout(() => setCopied(""), 1500);
+  }
   const [brief, setBrief] = useState("");
   const [deliverable, setDeliverable] = useState<"text" | "link">("text");
   const [criteria, setCriteria] = useState("");
@@ -180,7 +192,7 @@ export default function NewProject() {
     });
   }
   if (kind === "external" && !/^https:\/\/\S+\.\S+/.test(externalUrl.trim())) problems.push("Paste the https:// link to your survey");
-  if (kind === "external" && ownCode.trim() && !CODE_OK.test(ownCode.trim())) problems.push(CODE_HINT);
+  if (kind === "external" && !CODE_OK.test(ownCode.trim())) problems.push(ownCode.trim() ? CODE_HINT : "Add a completion code, or press New code");
   if (kind === "job" && brief.trim().length < 20) problems.push("Describe the task in a few sentences (at least 20 characters)");
   const contentOk = problems.length === 0;
   const [tried, setTried] = useState(false);
@@ -449,20 +461,42 @@ export default function NewProject() {
                     <span className="mb-2 block text-sm text-cream-dim">Survey link (Google Forms, Typeform, Qualtrics, SurveyMonkey…)</span>
                     <input className={field} value={externalUrl} onChange={(e) => setExternalUrl(e.target.value)} placeholder="https://forms.gle/…" />
                   </label>
-                  <label className="block">
-                    <span className="mb-2 block text-sm text-cream-dim">
-                      Completion code <span className="text-cream/50">(optional)</span>
-                    </span>
-                    <input
-                      className={`${field} font-mono tracking-wider`}
-                      value={ownCode}
-                      onChange={(e) => setOwnCode(e.target.value.slice(0, 40))}
-                      placeholder="The code your survey's last page already shows"
-                    />
-                    <span className="mt-1.5 block text-xs text-cream-dim">
-                      Leave it empty and GigEarn makes one for you to add to your last page.
-                    </span>
-                  </label>
+                  <div className="panel woven rounded-[22px] p-5">
+                    <label htmlFor="completion-code" className="font-display text-base font-bold text-cream">
+                      Your completion code
+                    </label>
+                    <p className="mt-1 text-sm text-cream-dim">
+                      We made one for you. <b className="text-cream">Put it on the last page of your form</b>, so workers know what to paste
+                      back here when they finish. Already show a code there? Type yours instead.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <input
+                        id="completion-code"
+                        className={`${field} min-w-0 flex-1 font-mono text-lg font-bold tracking-[0.15em] text-gold`}
+                        value={ownCode}
+                        onChange={(e) => setOwnCode(e.target.value.toUpperCase().slice(0, 40))}
+                        placeholder="K7M2-QX9P"
+                      />
+                      <button type="button" onClick={() => copy("code", ownCode.trim())} className="rounded-full border border-cream/15 px-4 text-sm font-semibold hover:border-gold/60">
+                        {copied === "code" ? "Copied" : "Copy"}
+                      </button>
+                      <button type="button" onClick={() => setOwnCode(newCode())} className="rounded-full border border-cream/15 px-4 text-sm font-semibold hover:border-gold/60">
+                        New code
+                      </button>
+                    </div>
+                    {ownCode.trim() && (
+                      <div className="mt-4 rounded-2xl bg-cream/5 p-4 text-sm">
+                        <p className="text-cream-dim">Paste this as your form&apos;s closing message:</p>
+                        <p className="mt-2 font-medium text-cream">&ldquo;{confirmationText(ownCode.trim())}&rdquo;</p>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs text-cream-dim">Google Forms: Settings → Presentation → Confirmation message.</span>
+                          <button type="button" onClick={() => copy("msg", confirmationText(ownCode.trim()))} className="rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-ink">
+                            {copied === "msg" ? "Copied" : "Copy message"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                   <div className="panel rounded-[22px] p-5 text-sm leading-relaxed text-cream/80">
                     <p className="font-display text-base font-bold text-cream">How it works</p>
                     <ol className="mt-3 space-y-2">
@@ -475,11 +509,7 @@ export default function NewProject() {
                       </li>
                       <li>
                         2.{" "}
-                        {ownCode.trim() ? (
-                          <>Your survey&apos;s last page shows <b>{ownCode.trim()}</b>. Workers bring it back to GigEarn.</>
-                        ) : (
-                          <>After you publish, you get a <b>completion code</b>. Put it on your survey&apos;s last page.</>
-                        )}
+                        Your form&apos;s last page shows the code <b>{ownCode.trim() || "above"}</b>, and the worker pastes it on GigEarn.
                       </li>
                       <li>3. The worker enters the code on GigEarn. If it matches and they spent a real amount of time, they&apos;re paid instantly.</li>
                     </ol>

@@ -487,7 +487,7 @@ export default function StudyManage() {
           {study.kind === "external" && study.completionCode && (
             <div className="panel woven rounded-[24px] p-5">
               <p className="font-display text-lg font-bold">Completion code</p>
-              <p className="mt-1 text-sm text-cream-dim">Show this on the last page of your survey. Workers paste it here to get paid.</p>
+              <p className="mt-1 text-sm text-cream-dim">Make sure your form&apos;s last page shows this code. Workers paste it on GigEarn to get paid.</p>
               <div className="mt-4 flex items-center justify-between rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3">
                 <span className="font-mono text-2xl font-bold tracking-[0.2em] text-gold">{study.completionCode}</span>
                 <Copy text={study.completionCode} />
