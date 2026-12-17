@@ -268,7 +268,9 @@ function External({ study, sub, onStart, onSubmit }: { study: Study; sub: Submis
   const [opened, setOpened] = useState(!!sub);
   const [code, setCode] = useState("");
   const participant = participantCode(effectiveUid());
-  const link = study.externalUrl ? `${study.externalUrl}${study.externalUrl.includes("?") ? "&" : "?"}gigearn_id=${participant}` : "#";
+  // GigEarn's own sample form also gets the project, so it can show that project's code at the end
+  const sample = /\/sample-survey(\?|$)/.test(study.externalUrl ?? "") ? `&gigearn_project=${study.id}` : "";
+  const link = study.externalUrl ? `${study.externalUrl}${study.externalUrl.includes("?") ? "&" : "?"}gigearn_id=${participant}${sample}` : "#";
 
   return (
     <>
