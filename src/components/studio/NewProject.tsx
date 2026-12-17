@@ -16,13 +16,13 @@ const TEMPLATE: Question[] = [
   { id: "q3", type: "text", text: "What would you change about …, and why?" },
 ];
 
-const ATTENTION: Question = {
-  id: "qa",
-  type: "single",
-  text: "To show you're reading carefully, please choose “Rarely”.",
-  options: ["Always", "Often", "Rarely", "Never"],
-  gold: "Rarely",
-};
+// attention checks: each one added uses the next wording, so several in one survey don't repeat
+const ATTENTION: Question[] = [
+  { id: "qa", type: "single", text: "To show you're reading carefully, please choose “Rarely”.", options: ["Always", "Often", "Rarely", "Never"], gold: "Rarely" },
+  { id: "qa", type: "single", text: "To check you're paying attention, select “Blue”.", options: ["Red", "Blue", "Green", "Yellow"], gold: "Blue" },
+  { id: "qa", type: "single", text: "Please pick “Agree” for this one.", options: ["Disagree", "Not sure", "Agree"], gold: "Agree" },
+  { id: "qa", type: "single", text: "What is 2 + 3? Choose the right answer.", options: ["4", "5", "6"], gold: "5" },
+];
 
 const field =
   "w-full rounded-2xl border border-cream/12 bg-night/70 px-4 py-3.5 text-base outline-none transition placeholder:text-cream/30 focus:border-gold/60 focus:bg-night";
@@ -84,13 +84,22 @@ export default function NewProject() {
   const subtotal = reward * places;
   const fee = Math.round(subtotal * FEE_RATE * 100) / 100;
 
-  const contentOk =
-    title.trim().length >= 4 &&
-    (kind === "survey"
-      ? questions.length > 0 && questions.every((q) => q.text.trim() && (q.type !== "single" || q.options.filter((o) => o.trim()).length >= 2))
-      : kind === "external"
-        ? /^https:\/\/\S+\.\S+/.test(externalUrl.trim())
-        : brief.trim().length >= 20);
+  // what still stops this step, in words the researcher can act on
+  const problems: string[] = [];
+  if (title.trim().length < 4) problems.push("Add a title (at least 4 characters)");
+  if (kind === "survey") {
+    if (!questions.length) problems.push("Add at least one question");
+    questions.forEach((q, i) => {
+      if (!q.text.trim()) problems.push(`Question ${i + 1} needs its text`);
+      if (q.type === "single" && q.options.filter((o) => o.trim()).length < 2) problems.push(`Question ${i + 1} needs at least 2 options`);
+      if (q.type === "single" && q.gold !== undefined && !(q.gold && q.options.includes(q.gold))) problems.push(`Question ${i + 1} (attention check): tick the correct answer`);
+    });
+  }
+  if (kind === "external" && !/^https:\/\/\S+\.\S+/.test(externalUrl.trim())) problems.push("Paste the https:// link to your survey");
+  if (kind === "job" && brief.trim().length < 20) problems.push("Describe the task in a few sentences (at least 20 characters)");
+  const contentOk = problems.length === 0;
+  const [tried, setTried] = useState(false);
+  const missing = (bad: boolean) => (tried && bad ? " border-madder/70" : "");
 
   async function publish() {
     setBusy(true);
@@ -199,7 +208,7 @@ export default function NewProject() {
               <div className="mt-8 grid gap-4 sm:grid-cols-2">
                 <label className="sm:col-span-2">
                   <span className="mb-2 block text-sm text-cream-dim">Title workers will see</span>
-                  <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "job" ? "Test our sign-up flow and report one bug" : "How do people pay for streaming?"} />
+                  <input className={field + missing(title.trim().length < 4)} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "job" ? "Test our sign-up flow and report one bug" : "How do people pay for streaming?"} />
                 </label>
                 <label>
                   <span className="mb-2 block text-sm text-cream-dim">Your name or organisation</span>
@@ -216,7 +225,13 @@ export default function NewProject() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 className="font-display text-2xl font-bold">Questions</h2>
                     <button
-                      onClick={() => setQuestions((q) => (q.some((x) => x.type === "single" && x.gold) ? q : [...q, { ...ATTENTION, id: `q${q.length + 1}` }]))}
+                      onClick={() =>
+                        setQuestions((qs) => {
+                          const n = qs.filter((x) => x.type === "single" && x.gold !== undefined).length;
+                          const t = ATTENTION[n % ATTENTION.length] as Extract<Question, { type: "single" }>;
+                          return [...qs, { ...t, options: [...t.options], id: `q${qs.length + 1}` }];
+                        })
+                      }
                       className="rounded-full border border-gold/40 px-4 py-2 text-sm font-semibold text-gold"
                     >
                       + Attention check
@@ -227,21 +242,28 @@ export default function NewProject() {
                       <li key={i} className="panel rounded-[22px] p-4 sm:p-5">
                         <div className="flex items-center justify-between gap-3">
                           <span className="font-mono text-xs text-cream-dim">
-                            Q{i + 1} · {q.type === "single" ? (q.gold ? "Attention check" : "Choice") : q.type === "scale" ? "Scale 1–5" : "Written"}
+                            Q{i + 1} · {q.type === "single" ? (q.gold !== undefined ? "Attention check · tick the right answer" : "Choice") : q.type === "scale" ? "Scale 1–5" : "Written"}
                           </span>
                           <button onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} className="text-sm text-cream-dim hover:text-madder" aria-label="Remove question">
                             Remove
                           </button>
                         </div>
-                        <input className={`${field} mt-3`} value={q.text} onChange={(e) => updateQ(i, { ...q, text: e.target.value })} placeholder="Question text" />
+                        <input className={`${field} mt-3${missing(!q.text.trim())}`} value={q.text} onChange={(e) => updateQ(i, { ...q, text: e.target.value })} placeholder="Question text" />
                         {q.type === "single" && (
                           <div className="mt-3 grid gap-2 sm:grid-cols-2">
                             {q.options.map((o, k) => (
                               <div key={k} className="flex items-center gap-2">
                                 <input
-                                  className={`${field} py-2.5`}
+                                  className={`${field} py-2.5${missing(!o.trim() && q.options.filter((x) => x.trim()).length < 2)}`}
                                   value={o}
-                                  onChange={(e) => updateQ(i, { ...q, options: q.options.map((x, j) => (j === k ? e.target.value : x)) })}
+                                  onChange={(e) =>
+                                    updateQ(i, {
+                                      ...q,
+                                      options: q.options.map((x, j) => (j === k ? e.target.value : x)),
+                                      // renaming the correct answer keeps it the correct answer
+                                      ...(q.gold !== undefined && q.gold === o ? { gold: e.target.value } : {}),
+                                    })
+                                  }
                                   placeholder={`Option ${k + 1}`}
                                 />
                                 {q.gold !== undefined && (
@@ -251,6 +273,22 @@ export default function NewProject() {
                                     className={`h-9 w-9 shrink-0 rounded-full border text-sm ${q.gold === o ? "border-kente bg-kente text-ink" : "border-cream/20"}`}
                                   >
                                     ✓
+                                  </button>
+                                )}
+                                {q.options.length > 2 && (
+                                  <button
+                                    onClick={() =>
+                                      updateQ(i, {
+                                        ...q,
+                                        options: q.options.filter((_, j) => j !== k),
+                                        ...(q.gold !== undefined && q.gold === o ? { gold: "" } : {}),
+                                      })
+                                    }
+                                    title="Remove this option"
+                                    aria-label={`Remove option ${k + 1}`}
+                                    className="h-9 w-9 shrink-0 rounded-full border border-cream/20 text-cream-dim hover:border-madder/60 hover:text-madder"
+                                  >
+                                    ×
                                   </button>
                                 )}
                               </div>
@@ -336,7 +374,14 @@ export default function NewProject() {
                 </div>
               )}
 
-              <Nav back={() => setStep(0)} next={() => setStep(2)} ok={contentOk} />
+              <Nav
+                back={() => setStep(0)}
+                next={() => {
+                  setTried(true);
+                  if (contentOk) setStep(2);
+                }}
+                problems={tried ? problems : []}
+              />
             </div>
           )}
 
@@ -452,15 +497,27 @@ export default function NewProject() {
   );
 }
 
-function Nav({ back, next, ok }: { back: () => void; next: () => void; ok: boolean }) {
+function Nav({ back, next, ok = true, problems = [] }: { back: () => void; next: () => void; ok?: boolean; problems?: string[] }) {
   return (
-    <div className="mt-10 flex gap-3">
-      <button onClick={back} className="rounded-full border border-cream/20 px-6 py-3.5 font-semibold">
-        Back
-      </button>
-      <button disabled={!ok} onClick={next} className="rounded-full bg-gold px-8 py-3.5 font-bold text-ink transition disabled:opacity-30">
-        Continue
-      </button>
+    <div className="mt-10">
+      {problems.length > 0 && (
+        <div role="alert" className="mb-4 rounded-2xl border border-madder/40 bg-madder/10 p-4 text-sm">
+          <p className="font-semibold text-madder">Before you continue:</p>
+          <ul className="mt-2 space-y-1 text-cream/85">
+            {problems.map((p) => (
+              <li key={p}>• {p}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="flex gap-3">
+        <button onClick={back} className="rounded-full border border-cream/20 px-6 py-3.5 font-semibold">
+          Back
+        </button>
+        <button disabled={!ok} onClick={next} className="rounded-full bg-gold px-8 py-3.5 font-bold text-ink transition disabled:opacity-30">
+          Continue
+        </button>
+      </div>
     </div>
   );
 }
