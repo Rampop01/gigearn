@@ -139,8 +139,8 @@ export default function NewProject() {
   });
   const startOver = () => {
     saved.clear();
-    setStep(0);
-    setKind("survey");
+    setStep(initial ? 1 : 0);
+    setKind(initial ?? "survey");
     setTitle("");
     setOrg("");
     setSummary("");
