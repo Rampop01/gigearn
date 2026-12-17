@@ -229,7 +229,7 @@ function Survey({ study, onStart, onSubmit }: { study: Study; onStart: () => Pro
           <span
             key={qq.id}
             className="h-1.5 flex-1 rounded-full transition-all duration-500"
-            style={{ background: k < i || (k === i && ok) ? study.dye : "rgba(244,234,213,0.12)", boxShadow: k < i ? `0 0 12px ${study.dye}` : "none" }}
+            style={{ background: k < i || (k === i && ok) ? study.dye : "color-mix(in srgb, var(--cream) 12%, transparent)", boxShadow: k < i ? `0 0 12px ${study.dye}` : "none" }}
           />
         ))}
       </div>
@@ -531,12 +531,12 @@ function QuestionInput({ q, value, dye, onChange }: { q: Question; value: Answer
               aria-checked={on}
               onClick={() => onChange(many ? (on ? picked.filter((x) => x !== o) : [...picked, o]) : o)}
               className="relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border px-5 py-4 text-left text-lg transition active:scale-[0.98]"
-              style={{ borderColor: on ? dye : "rgba(244,234,213,0.12)", background: on ? `${dye}1f` : "rgba(22,22,27,0.55)" }}
+              style={{ borderColor: on ? dye : "color-mix(in srgb, var(--cream) 12%, transparent)", background: on ? `${dye}1f` : "color-mix(in srgb, var(--indigo-800) 55%, transparent)" }}
             >
               <span className="absolute bottom-0 left-0 h-[3px] transition-all duration-500 ease-out" style={{ width: on ? "100%" : "0%", background: dye, boxShadow: `0 0 14px ${dye}` }} />
               <span
                 className={`flex h-6 w-6 shrink-0 items-center justify-center border-2 transition ${many ? "rounded-md" : "rounded-full"}`}
-                style={{ borderColor: on ? dye : "rgba(244,234,213,0.3)", background: on ? dye : "transparent" }}
+                style={{ borderColor: on ? dye : "color-mix(in srgb, var(--cream) 30%, transparent)", background: on ? dye : "transparent" }}
               >
                 {on && (many ? <span className="text-sm font-black leading-none text-ink">✓</span> : <span className="h-2 w-2 rounded-full bg-ink" />)}
               </span>
@@ -578,8 +578,8 @@ function QuestionInput({ q, value, dye, onChange }: { q: Question; value: Answer
               onClick={() => onChange(n)}
               className={`flex aspect-square max-h-24 flex-1 items-center justify-center rounded-2xl border font-display font-extrabold transition active:scale-95 ${points === 10 ? "text-lg sm:text-2xl" : "text-2xl"}`}
               style={{
-                borderColor: n <= v ? dye : "rgba(244,234,213,0.12)",
-                background: n <= v ? `${dye}${n === v ? "" : "33"}` : "rgba(22,22,27,0.55)",
+                borderColor: n <= v ? dye : "color-mix(in srgb, var(--cream) 12%, transparent)",
+                background: n <= v ? `${dye}${n === v ? "" : "33"}` : "color-mix(in srgb, var(--indigo-800) 55%, transparent)",
                 color: n === v ? "#050506" : undefined,
                 transform: n === v ? "translateY(-4px)" : undefined,
               }}

@@ -7,7 +7,7 @@ export type HeddleStatus = "idle" | "running" | "pass" | "flag" | "fail";
 export type HeddleStep = { key: string; label: string; detail?: string; status: HeddleStatus };
 
 const TONE: Record<HeddleStatus, string> = {
-  idle: "rgba(244,234,213,0.18)",
+  idle: "color-mix(in srgb, var(--cream) 18%, transparent)",
   running: DYES.goldHot,
   pass: DYES.green,
   flag: DYES.gold,
@@ -78,7 +78,7 @@ export default function Heddles({
         </defs>
 
         {/* faint unwoven thread */}
-        <path d={d} stroke="rgba(244,234,213,0.12)" strokeWidth="3" fill="none" strokeDasharray="2 8" />
+        <path d={d} style={{ stroke: "color-mix(in srgb, var(--cream) 12%, transparent)" }} strokeWidth="3" fill="none" strokeDasharray="2 8" />
 
         {steps.map((s, i) => {
           const x = gap * (i + 1);
@@ -93,10 +93,8 @@ export default function Heddles({
                 width="68"
                 height={compact ? 160 : 220}
                 rx="14"
-                fill="rgba(12,12,15,0.6)"
-                stroke={tone}
                 strokeWidth={lit ? 2 : 1}
-                style={{ transition: "stroke 0.4s" }}
+                style={{ fill: "color-mix(in srgb, var(--indigo-900) 60%, transparent)", stroke: tone, transition: "stroke 0.4s" }}
               />
               {/* heddle wires */}
               {[-18, -9, 0, 9, 18].map((dx) => (
@@ -106,22 +104,22 @@ export default function Heddles({
                   x2={x + dx}
                   y1={mid - (compact ? 70 : 98)}
                   y2={mid + (compact ? 70 : 98)}
-                  stroke={tone}
+                  style={{ stroke: tone }}
                   strokeOpacity={lit ? 0.55 : 0.2}
                   strokeWidth="1.2"
                 />
               ))}
               {/* eye */}
-              <ellipse cx={x} cy={mid} rx="10" ry="6" fill="none" stroke={tone} strokeWidth="2" />
+              <ellipse cx={x} cy={mid} rx="10" ry="6" fill="none" style={{ stroke: tone }} strokeWidth="2" />
               {s.status === "running" && (
-                <circle cx={x} cy={mid} r="22" fill="none" stroke={tone} strokeWidth="2" opacity="0.8">
+                <circle cx={x} cy={mid} r="22" fill="none" style={{ stroke: tone }} strokeWidth="2" opacity="0.8">
                   <animate attributeName="r" from="10" to="40" dur="1s" repeatCount="indefinite" />
                   <animate attributeName="opacity" from="0.8" to="0" dur="1s" repeatCount="indefinite" />
                 </circle>
               )}
               {lit && s.status !== "running" && (
                 <g filter={`url(#glow${uid})`}>
-                  <circle cx={x} cy={mid - (compact ? 96 : 132)} r="14" fill={tone} />
+                  <circle cx={x} cy={mid - (compact ? 96 : 132)} r="14" style={{ fill: tone }} />
                   <text
                     x={x}
                     y={mid - (compact ? 91 : 127)}
@@ -150,8 +148,7 @@ export default function Heddles({
                 fontSize={compact ? 30 : 24}
                 fontWeight="800"
                 letterSpacing="2"
-                fill={s.status === "idle" ? "rgba(244,234,213,0.45)" : TONE[s.status]}
-                style={{ textTransform: "uppercase", fontFamily: "var(--font-bricolage)" }}
+                style={{ fill: s.status === "idle" ? "color-mix(in srgb, var(--cream) 45%, transparent)" : TONE[s.status], textTransform: "uppercase", fontFamily: "var(--font-bricolage)" }}
               >
                 {s.label}
               </text>

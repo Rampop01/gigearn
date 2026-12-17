@@ -239,7 +239,7 @@ export default function NewProject() {
                           ? `repeating-linear-gradient(0deg, ${accent} 0 6px, rgba(5,5,6,.6) 6px 8px)`
                           : i === step
                             ? accent
-                            : "rgba(244,234,213,0.12)",
+                            : "color-mix(in srgb, var(--cream) 12%, transparent)",
                       boxShadow: i === step ? `0 0 18px ${accent}` : "none",
                     }}
                   />
@@ -474,7 +474,7 @@ export default function NewProject() {
                           key={d}
                           onClick={() => setDeliverable(d)}
                           className="rounded-2xl border px-4 py-3 font-semibold transition"
-                          style={{ borderColor: deliverable === d ? accent : "rgba(244,234,213,.12)", background: deliverable === d ? `${accent}1a` : "transparent" }}
+                          style={{ borderColor: deliverable === d ? accent : "color-mix(in srgb, var(--cream) 12%, transparent)", background: deliverable === d ? `${accent}1a` : "transparent" }}
                         >
                           {d === "text" ? "Written answer" : "A link"}
                         </button>
@@ -524,7 +524,7 @@ export default function NewProject() {
                         key={m}
                         onClick={() => setReviewMode(m)}
                         className="rounded-2xl border p-4 text-left transition"
-                        style={{ borderColor: reviewMode === m ? accent : "rgba(244,234,213,.12)", background: reviewMode === m ? `${accent}14` : "transparent" }}
+                        style={{ borderColor: reviewMode === m ? accent : "color-mix(in srgb, var(--cream) 12%, transparent)", background: reviewMode === m ? `${accent}14` : "transparent" }}
                       >
                         <span className="block font-semibold">{h}</span>
                         <span className="text-sm text-cream-dim">{d}</span>
@@ -546,7 +546,7 @@ export default function NewProject() {
                       key={m}
                       onClick={() => setOnFail(m)}
                       className="rounded-2xl border p-4 text-left transition"
-                      style={{ borderColor: onFail === m ? accent : "rgba(244,234,213,.12)", background: onFail === m ? `${accent}14` : "transparent" }}
+                      style={{ borderColor: onFail === m ? accent : "color-mix(in srgb, var(--cream) 12%, transparent)", background: onFail === m ? `${accent}14` : "transparent" }}
                     >
                       <span className="block font-semibold">{h}</span>
                       <span className="text-sm text-cream-dim">{d}</span>

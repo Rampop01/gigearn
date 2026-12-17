@@ -4,7 +4,8 @@
   GigEarn design tokens: "The Loom".
   Ground: polished black. Threads: Aso-oke / Kente dyes.
 */
-:root {
+:root,
+[data-theme="dark"] {
   --indigo-950: #050506;
   --indigo-900: #0c0c0f;
   --indigo-800: #16161b;
@@ -16,6 +17,51 @@
   --gold-hot: #ffd25a;
   --green: #22a565;
   --madder: #e0492f;
+  --panel-top: #17171c;
+  --panel-mid: #0b0b0d;
+  --panel-end: #070708;
+  --panel-edge: rgba(255, 255, 255, 0.075);
+  --panel-sheen: rgba(255, 255, 255, 0.055);
+  --panel-shadow: rgba(0, 0, 0, 0.9);
+  --panel-inset: rgba(0, 0, 0, 0.6);
+}
+
+/*
+  Light theme: woven cotton instead of lacquer. The scale keeps its names, so
+  "indigo-950" is the page ground and "cream" is the text colour in both themes.
+*/
+[data-theme="light"] {
+  --indigo-950: #f6f1e7;
+  --indigo-900: #efe8da;
+  --indigo-800: #e6ddcb;
+  --indigo-700: #d5cab4;
+  --indigo-500: #9b917e;
+  --cream: #1b1814;
+  --cream-dim: #5e5649;
+  --gold: #c08a00;
+  --gold-hot: #d99c00;
+  --green: #17824d;
+  --madder: #c43a20;
+  --panel-top: #fffdf8;
+  --panel-mid: #fbf7ef;
+  --panel-end: #f4eee2;
+  --panel-edge: rgba(60, 45, 20, 0.12);
+  --panel-sheen: rgba(255, 255, 255, 0.7);
+  --panel-shadow: rgba(80, 60, 20, 0.18);
+  --panel-inset: rgba(60, 45, 20, 0.06);
+}
+
+/* A part that stays dark in light mode (the loom showpieces). */
+[data-theme="dark"] {
+  color: var(--cream);
+}
+
+/* Dark text on gold and dye buttons, in both themes. */
+[data-theme="light"] .text-ink {
+  color: #050506;
+}
+[data-theme="light"] .text-ink\/60 {
+  color: rgba(5, 5, 6, 0.6);
 }
 
 @theme inline {
@@ -36,6 +82,7 @@
   --font-sans: var(--font-bricolage);
 }
 
+
 html {
   background:
     radial-gradient(120% 60% at 50% -10%, rgba(255, 255, 255, 0.05), transparent 60%),
@@ -45,6 +92,13 @@ html {
   color-scheme: dark;
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(255, 210, 120, 0.18), transparent 60%),
+    var(--indigo-950);
 }
 
 body {
@@ -89,14 +143,14 @@ body {
 /* Glossy black panel: lacquer sheen on top, deep falloff below. */
 .panel {
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0) 38%),
+    linear-gradient(180deg, var(--panel-sheen), rgba(255, 255, 255, 0) 38%),
     radial-gradient(140% 90% at 15% 0%, rgba(255, 255, 255, 0.05), transparent 55%),
-    linear-gradient(170deg, #17171c, #0b0b0d 55%, #070708);
-  border: 1px solid rgba(255, 255, 255, 0.075);
+    linear-gradient(170deg, var(--panel-top), var(--panel-mid) 55%, var(--panel-end));
+  border: 1px solid var(--panel-edge);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.13),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
-    0 30px 60px -30px rgba(0, 0, 0, 0.9);
+    inset 0 -1px 0 var(--panel-inset),
+    0 30px 60px -30px var(--panel-shadow);
 }
 
 /* A card with the footer's Kente stripe along its top edge. */

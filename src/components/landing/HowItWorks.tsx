@@ -104,9 +104,9 @@ export default function HowItWorks() {
                 aria-label={`Step ${i + 1}: ${s.title}`}
                 className="relative z-10 grid size-12 shrink-0 place-items-center rounded-full border-2 font-mono text-sm font-bold transition-all duration-500"
                 style={{
-                  borderColor: on || done ? accent : "rgba(244,234,213,0.15)",
-                  background: on ? accent : "#0c0c0f",
-                  color: on ? "#050506" : done ? accent : "rgba(244,234,213,0.6)",
+                  borderColor: on || done ? accent : "color-mix(in srgb, var(--cream) 15%, transparent)",
+                  background: on ? accent : "var(--indigo-900)",
+                  color: on ? "#050506" : done ? accent : "color-mix(in srgb, var(--cream) 60%, transparent)",
                 }}
               >
                 {done ? "✓" : String(i + 1).padStart(2, "0")}

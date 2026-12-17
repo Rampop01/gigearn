@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import LoomCanvas from "@/components/loom/LoomCanvas";
 import { Logo } from "@/components/brand/Logo";
+import ThemeToggle from "@/components/app/ThemeToggle";
 
 // Sample lines for the hero ticker (clearly marked as samples in the UI).
 const SAMPLE = [
@@ -23,7 +24,7 @@ export default function Hero() {
   const row = SAMPLE[i];
 
   return (
-    <section className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
+    <section data-theme="dark" className="relative h-[100svh] min-h-[640px] w-full overflow-hidden">
       <LoomCanvas className="absolute inset-0 h-full w-full" fell={0.78} rowMs={850} />
 
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 pt-5 sm:px-8">
@@ -38,6 +39,7 @@ export default function Hero() {
           <span className="mr-2 hidden rounded-full border border-cream/15 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-gold sm:inline-block">
             Testnet
           </span>
+          <ThemeToggle className="mr-2" />
           <Link
             href="/work"
             className="rounded-full bg-gold px-4 py-2 font-semibold text-ink transition hover:bg-gold-hot"

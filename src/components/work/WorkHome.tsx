@@ -72,7 +72,7 @@ export default function WorkHome() {
       <AppHeader />
 
       {/* banner: the worker's cloth runs full width, with earnings and the project ID on top of it */}
-      <section className="rise panel woven relative mt-6 overflow-hidden rounded-[28px] lg:mt-8">
+      <section data-theme="dark" className="rise panel woven relative mt-6 overflow-hidden rounded-[28px] lg:mt-8">
         <div className={`absolute inset-x-0 bottom-0 top-1.5 ${payouts.length ? "" : "opacity-45"}`}>
           <Cloth
             payouts={payouts.length ? payouts.map((p) => ({ id: p.id, amount: p.amount, dye: p.dye ?? "#f5b700" })) : GHOST}
