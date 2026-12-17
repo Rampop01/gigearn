@@ -1,4 +1,4 @@
-import { decide, getPayoutFor } from "@/lib/server/studies";
+import { decide, forResearcher, getPayoutFor } from "@/lib/server/studies";
 import { payQueued } from "@/lib/server/payouts";
 import { bad, body, uid } from "@/lib/server/http";
 
@@ -20,5 +20,5 @@ export async function POST(req: Request, ctx: RouteContext<"/api/submissions/[id
     await payQueued(submission.worker).catch((e) => console.error("payout", e));
     submission = { ...submission, payout: await getPayoutFor(submission.id) };
   }
-  return Response.json({ submission });
+  return Response.json({ submission: forResearcher(submission) });
 }

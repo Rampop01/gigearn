@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import AppHeader from "@/components/app/AppHeader";
 import Cloth from "@/components/loom/Cloth";
-import { api, fmtCkb } from "@/lib/client";
+import { api, effectiveUid, fmtCkb, participantCode } from "@/lib/client";
 import { useMedia } from "@/lib/useMedia";
 import { useWallet } from "@/lib/wallet/WalletProvider";
 import WalletChip from "./WalletChip";
@@ -48,6 +48,7 @@ export default function WorkHome() {
   const [mine, setMine] = useState<Mine[]>([]);
   const [open, setOpen] = useState<Payout | null>(null);
   const [code, setCode] = useState("");
+  const [myId, setMyId] = useState("");
   const [weaveId] = useState<string | null>(() => (typeof window === "undefined" ? null : sessionStorage.getItem("gigearn.justWoven")));
 
   useEffect(() => {
@@ -56,6 +57,7 @@ export default function WorkHome() {
       setStudies(a.studies);
       setLoaded(b.payouts);
       setMine(b.submissions);
+      setMyId(participantCode(effectiveUid()));
     });
   }, []);
 
@@ -108,6 +110,11 @@ export default function WorkHome() {
                 <span className={`rounded-full px-3 py-1.5 font-semibold backdrop-blur ${trusted ? "bg-kente/20 text-kente" : "bg-gold/20 text-gold"}`}>
                   ● {trusted ? "Trusted" : "New worker"} · {payouts.length} approved
                 </span>
+                {myId && (
+                  <span className="rounded-full bg-ink/60 px-3 py-1.5 text-cream/80 backdrop-blur" title="Your worker ID. Researchers see this ID, never your name or wallet.">
+                    ID <b className="font-mono text-cream">{myId}</b>
+                  </span>
+                )}
                 {payouts.length > 0 && (
                   <span className="rounded-full bg-ink/60 px-3 py-1.5 text-cream/80 backdrop-blur">
                     avg payout <b className="font-mono text-cream">{avg.toFixed(2)}s</b>

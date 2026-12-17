@@ -1,4 +1,5 @@
 import "server-only";
+import { participantCode } from "@/lib/ids";
 import { aiReview } from "./ai-review";
 import { all, get, newCompletionCode, newId, newStudyId, run } from "./db";
 import { verify } from "./verify";
@@ -350,12 +351,17 @@ export async function reportWorker(owner: string, submissionId: string, reason: 
     const why = `Rejected and reported by the researcher: ${REPORT_REASONS[reason].toLowerCase()}.${note?.trim() ? ` ${note.trim()}` : ""}`;
     await run("UPDATE submissions SET status = 'rejected', reason = ? WHERE id = ? AND status = 'review'", why, sub.id);
   }
-  return withExtras((await submissionById(sub.id))!);
+  return forResearcher(await withExtras((await submissionById(sub.id))!));
 }
 
 async function reportFor(submissionId: string): Promise<Submission["report"]> {
   const r = await get<{ reason: ReportReason; note: string | null }>("SELECT reason, note FROM reports WHERE submission_id = ?", submissionId);
   return r ? { reason: r.reason, note: r.note ?? undefined } : undefined;
+}
+
+/** What a researcher may see of a submission: the worker's public ID, never their private one. */
+export function forResearcher(s: Submission): Submission {
+  return { ...s, worker: participantCode(s.worker) };
 }
 
 async function withExtras(s: Submission): Promise<Submission> {
@@ -498,7 +504,7 @@ export async function listSubmissions(owner: string, studyId: string): Promise<S
   const study = await getStudy(studyId);
   if (!study || study.owner !== owner) throw new Error("Not found");
   const rows = await all("SELECT * FROM submissions WHERE study_id = ? AND status != 'started' ORDER BY submitted_at DESC", study.id);
-  return Promise.all(rows.map(toSubmission).map(withExtras));
+  return (await Promise.all(rows.map(toSubmission).map(withExtras))).map(forResearcher);
 }
 
 /** Requester decision on a held submission. Approving pays the worker. */

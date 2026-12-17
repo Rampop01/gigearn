@@ -22,8 +22,7 @@ export function effectiveUid(): string {
   return account()?.uid ?? myUid();
 }
 
-/** The short code a worker is known by in a researcher's own survey tool. */
-export const participantCode = (id: string) => `W-${id.slice(2, 8).toUpperCase()}`;
+export { participantCode } from "./ids";
 
 /** Anonymous id kept in this browser; signing in with JoyID moves what it did to the account. */
 export function myUid(): string {

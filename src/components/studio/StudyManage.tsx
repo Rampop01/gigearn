@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import AppHeader from "@/components/app/AppHeader";
 import { StatusPill } from "@/components/studio/StudioHome";
 import FundPanel from "./FundPanel";
-import { api, fmtCkb, participantCode } from "@/lib/client";
+import { api, fmtCkb } from "@/lib/client";
 import { KIND_LABEL, REPORT_REASONS, answerText, hasOptions, type Check, type ReportReason, type StudyPrivate, type Submission } from "@/lib/types";
 
 const TONE: Record<Check["status"], string> = { pass: "#22a565", flag: "#f5b700", fail: "#e0492f" };
@@ -245,11 +245,10 @@ export default function StudyManage() {
   function exportCsv() {
     if (!study) return;
     const qs = study.questions ?? [];
-    const head = ["submission", "worker", "participant", "status", "submitted_at", ...(study.kind === "survey" ? qs.map((q) => q.text) : study.kind === "external" ? ["code"] : ["proof"])];
+    const head = ["submission", "worker_id", "status", "submitted_at", ...(study.kind === "survey" ? qs.map((q) => q.text) : study.kind === "external" ? ["code"] : ["proof"])];
     const rows = subs.map((s) => [
       s.id,
       s.worker,
-      participantCode(s.worker),
       s.status,
       s.submittedAt ? new Date(s.submittedAt).toISOString() : "",
       ...(study.kind === "survey" ? qs.map((q) => answerText(s.answers?.[q.id])) : study.kind === "external" ? [s.code ?? ""] : [s.proof ?? ""]),
@@ -384,7 +383,7 @@ export default function StudyManage() {
                 <li key={s.id} className="panel overflow-hidden rounded-[20px]">
                   <button onClick={() => setOpen(open === s.id ? null : s.id)} className="flex w-full flex-wrap items-center gap-3 p-4 text-left">
                     <span className="h-8 w-1.5 rounded-full" style={{ background: SUB_TONE[s.status] }} />
-                    <span className="font-mono text-xs text-cream-dim">{s.worker.slice(0, 10)}</span>
+                    <span className="font-mono text-xs text-cream-dim" title="Worker ID, the same as in your CSV and in your own survey tool">{s.worker}</span>
                     <span className="flex gap-1">
                       {s.checks.map((c) => (
                         <span key={c.key} title={`${c.label}: ${c.detail}`} className="h-2.5 w-2.5 rounded-full" style={{ background: TONE[c.status] }} />
