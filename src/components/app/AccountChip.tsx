@@ -67,7 +67,7 @@ export default function AccountChip() {
         className="flex items-center gap-2 whitespace-nowrap rounded-full bg-kente/15 px-3 py-1.5 font-mono text-xs text-kente"
       >
         <span className="size-1.5 rounded-full bg-kente" />
-        {me.address.slice(0, 7)}…{me.address.slice(-4)}
+        <span className="hidden sm:inline">{me.address.slice(0, 7)}</span>…{me.address.slice(-4)}
       </button>
       {open && (
         <div className="panel absolute right-0 top-11 z-50 w-[min(20rem,calc(100vw-2rem))] rounded-[22px] p-4 shadow-2xl">
