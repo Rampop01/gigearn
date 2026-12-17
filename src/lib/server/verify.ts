@@ -1,5 +1,5 @@
 import "server-only";
-import type { Check, Question, StudyKind } from "@/lib/types";
+import type { Answer, Check, Question, StudyKind } from "@/lib/types";
 import type { AiReview } from "./ai-review";
 
 /*
@@ -24,7 +24,7 @@ type Ctx = {
   /** How many different researchers have reported this worker (reports that still count). */
   reportedBy: number;
   questions?: Question[];
-  answers?: Record<string, string | number>;
+  answers?: Record<string, Answer>;
   code?: string;
   expectedCode?: string;
   proof?: string;
@@ -94,7 +94,7 @@ export function verify(c: Ctx): Verdict {
     c.kind === "job"
       ? [c.proof ?? ""]
       : c.kind === "survey"
-        ? (c.questions ?? []).filter((q) => q.type === "text").map((q) => String(c.answers?.[q.id] ?? ""))
+        ? (c.questions ?? []).filter((q) => q.type === "text" || q.type === "short").map((q) => String(c.answers?.[q.id] ?? ""))
         : [];
   if (texts.length && c.deliverable !== "link" && c.ai) {
     checks.push({ key: "ai", label: "AI", status: c.ai.verdict, detail: c.ai.reason });

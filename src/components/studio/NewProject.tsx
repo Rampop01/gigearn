@@ -7,7 +7,7 @@ import KindArt from "@/components/studio/KindArt";
 import { KINDS } from "@/components/studio/StudioHome";
 import { api } from "@/lib/client";
 import { useSaved } from "@/lib/useSaved";
-import { FEE_RATE, type Question, type StudyKind, type StudyPrivate } from "@/lib/types";
+import { FEE_RATE, hasOptions, type Question, type StudyKind, type StudyPrivate } from "@/lib/types";
 
 const STEPS = ["Type", "Content", "People & pay", "Review & fund"];
 
@@ -24,6 +24,25 @@ const ATTENTION: Question[] = [
   { id: "qa", type: "single", text: "Please pick “Agree” for this one.", options: ["Disagree", "Not sure", "Agree"], gold: "Agree" },
   { id: "qa", type: "single", text: "What is 2 + 3? Choose the right answer.", options: ["4", "5", "6"], gold: "5" },
 ];
+
+// question types offered, as in Google Forms (an attention check is its own button)
+const TYPES: [Question["type"], string][] = [
+  ["single", "Multiple choice"],
+  ["multi", "Checkboxes"],
+  ["dropdown", "Dropdown"],
+  ["short", "Short answer"],
+  ["text", "Paragraph"],
+  ["scale", "Linear scale"],
+];
+
+/** Change a question's type, keeping its text and, where they still make sense, its options. */
+function convert(q: Question, type: Question["type"]): Question {
+  const base = { id: q.id, text: q.text };
+  const options = hasOptions(q) ? q.options : ["", ""];
+  if (type === "single" || type === "multi" || type === "dropdown") return { ...base, type, options };
+  if (type === "scale") return { ...base, type, min: "", max: "", points: 5 };
+  return { ...base, type };
+}
 
 const field =
   "w-full rounded-2xl border border-cream/12 bg-night/70 px-4 py-3.5 text-base outline-none transition placeholder:text-cream/30 focus:border-gold/60 focus:bg-night";
@@ -149,7 +168,9 @@ export default function NewProject() {
     if (!questions.length) problems.push("Add at least one question");
     questions.forEach((q, i) => {
       if (!q.text.trim()) problems.push(`Question ${i + 1} needs its text`);
-      if (q.type === "single" && q.options.filter((o) => o.trim()).length < 2) problems.push(`Question ${i + 1} needs at least 2 options`);
+      if (hasOptions(q) && q.options.filter((o) => o.trim()).length < 2) problems.push(`Question ${i + 1} needs at least 2 options`);
+      if (hasOptions(q) && new Set(q.options.map((o) => o.trim()).filter(Boolean)).size < q.options.filter((o) => o.trim()).length)
+        problems.push(`Question ${i + 1} has the same option twice`);
       if (q.type === "single" && q.gold !== undefined && !(q.gold && q.options.includes(q.gold))) problems.push(`Question ${i + 1} (attention check): tick the correct answer`);
     });
   }
@@ -308,15 +329,31 @@ export default function NewProject() {
                     {questions.map((q, i) => (
                       <li key={i} className="panel rounded-[22px] p-4 sm:p-5">
                         <div className="flex items-center justify-between gap-3">
-                          <span className="font-mono text-xs text-cream-dim">
-                            Q{i + 1} · {q.type === "single" ? (q.gold !== undefined ? "Attention check · tick the right answer" : "Choice") : q.type === "scale" ? "Scale 1–5" : "Written"}
-                          </span>
+                          {q.type === "single" && q.gold !== undefined ? (
+                            <span className="font-mono text-xs text-cream-dim">Q{i + 1} · Attention check · tick the right answer</span>
+                          ) : (
+                            <label className="flex items-center gap-2 font-mono text-xs text-cream-dim">
+                              Q{i + 1} ·
+                              <select
+                                value={q.type}
+                                onChange={(e) => updateQ(i, convert(q, e.target.value as Question["type"]))}
+                                aria-label={`Question ${i + 1} type`}
+                                className="rounded-full border border-cream/15 bg-night px-3 py-1.5 font-sans text-sm text-cream outline-none focus:border-gold/60"
+                              >
+                                {TYPES.map(([t, label]) => (
+                                  <option key={t} value={t}>
+                                    {label}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          )}
                           <button onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} className="text-sm text-cream-dim hover:text-madder" aria-label="Remove question">
                             Remove
                           </button>
                         </div>
                         <input className={`${field} mt-3${missing(!q.text.trim())}`} value={q.text} onChange={(e) => updateQ(i, { ...q, text: e.target.value })} placeholder="Question text" />
-                        {q.type === "single" && (
+                        {hasOptions(q) && (
                           <div className="mt-3 grid gap-2 sm:grid-cols-2">
                             {q.options.map((o, k) => (
                               <div key={k} className="flex items-center gap-2">
@@ -328,12 +365,12 @@ export default function NewProject() {
                                       ...q,
                                       options: q.options.map((x, j) => (j === k ? e.target.value : x)),
                                       // renaming the correct answer keeps it the correct answer
-                                      ...(q.gold !== undefined && q.gold === o ? { gold: e.target.value } : {}),
+                                        ...(q.type === "single" && q.gold !== undefined && q.gold === o ? { gold: e.target.value } : {}),
                                     })
                                   }
                                   placeholder={`Option ${k + 1}`}
                                 />
-                                {q.gold !== undefined && (
+                                {q.type === "single" && q.gold !== undefined && (
                                   <button
                                     onClick={() => updateQ(i, { ...q, gold: o })}
                                     title="Correct answer"
@@ -348,7 +385,7 @@ export default function NewProject() {
                                       updateQ(i, {
                                         ...q,
                                         options: q.options.filter((_, j) => j !== k),
-                                        ...(q.gold !== undefined && q.gold === o ? { gold: "" } : {}),
+                                        ...(q.type === "single" && q.gold !== undefined && q.gold === o ? { gold: "" } : {}),
                                       })
                                     }
                                     title="Remove this option"
@@ -366,23 +403,33 @@ export default function NewProject() {
                           </div>
                         )}
                         {q.type === "scale" && (
-                          <div className="mt-3 grid grid-cols-2 gap-2">
+                          <div className="mt-3 grid gap-2 sm:grid-cols-[auto_1fr_1fr]">
+                            <select
+                              value={q.points === 10 ? 10 : 5}
+                              onChange={(e) => updateQ(i, { ...q, points: Number(e.target.value) === 10 ? 10 : 5 })}
+                              aria-label="Scale range"
+                              className={`${field} py-2.5`}
+                            >
+                              <option value={5}>1 to 5</option>
+                              <option value={10}>1 to 10</option>
+                            </select>
                             <input className={`${field} py-2.5`} value={q.min} onChange={(e) => updateQ(i, { ...q, min: e.target.value })} placeholder="1 means…" />
-                            <input className={`${field} py-2.5`} value={q.max} onChange={(e) => updateQ(i, { ...q, max: e.target.value })} placeholder="5 means…" />
+                            <input className={`${field} py-2.5`} value={q.max} onChange={(e) => updateQ(i, { ...q, max: e.target.value })} placeholder={`${q.points === 10 ? 10 : 5} means…`} />
                           </div>
+                        )}
+                        {(q.type === "short" || q.type === "text") && (
+                          <p className="mt-2 text-xs text-cream-dim">{q.type === "short" ? "Workers type one line." : "Workers write a few sentences; the AI check reads these."}</p>
                         )}
                       </li>
                     ))}
                   </ol>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {(
-                      [
-                        ["Choice", { id: "", type: "single", text: "", options: ["", ""] }],
-                        ["Scale 1–5", { id: "", type: "scale", text: "", min: "", max: "" }],
-                        ["Written", { id: "", type: "text", text: "" }],
-                      ] as [string, Question][]
-                    ).map(([label, q]) => (
-                      <button key={label} onClick={() => setQuestions((qs) => [...qs, { ...q, id: `q${qs.length + 1}` }])} className="rounded-full bg-cream/8 px-4 py-2 text-sm font-semibold hover:bg-cream/12">
+                    {TYPES.map(([t, label]) => (
+                      <button
+                        key={t}
+                        onClick={() => setQuestions((qs) => [...qs, convert({ id: `q${qs.length + 1}`, type: "text", text: "" }, t)])}
+                        className="rounded-full bg-cream/8 px-4 py-2 text-sm font-semibold hover:bg-cream/12"
+                      >
                         + {label}
                       </button>
                     ))}

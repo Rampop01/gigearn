@@ -2,10 +2,31 @@
 
 export type StudyKind = "survey" | "external" | "job";
 
+/*
+  Survey question types, as in Google Forms:
+    single   - multiple choice, pick one (an attention check is a single with a correct answer, gold)
+    multi    - checkboxes, pick one or more
+    dropdown - pick one from a list
+    short    - a one-line answer
+    text     - a paragraph
+    scale    - a number from 1 to points (5 or 10)
+*/
 export type Question =
   | { id: string; type: "single"; text: string; options: string[]; gold?: string }
-  | { id: string; type: "scale"; text: string; min: string; max: string }
+  | { id: string; type: "multi"; text: string; options: string[] }
+  | { id: string; type: "dropdown"; text: string; options: string[] }
+  | { id: string; type: "scale"; text: string; min: string; max: string; points?: 5 | 10 }
+  | { id: string; type: "short"; text: string; placeholder?: string }
   | { id: string; type: "text"; text: string; placeholder?: string };
+
+/** One answer: an option or text, a list of options (checkboxes), or a number (scale). */
+export type Answer = string | number | string[];
+
+/** Question types the worker answers by picking from options. */
+export const hasOptions = (q: Question): q is Extract<Question, { options: string[] }> => q.type === "single" || q.type === "multi" || q.type === "dropdown";
+
+/** An answer as text, for tables and exports. */
+export const answerText = (v: Answer | undefined) => (Array.isArray(v) ? v.join("; ") : v === undefined ? "" : String(v));
 
 export type Study = {
   id: string; // GE-XXXXX
@@ -48,7 +69,7 @@ export type Submission = {
   studyId: string;
   worker: string;
   status: "started" | "approved" | "review" | "rejected";
-  answers?: Record<string, string | number>;
+  answers?: Record<string, Answer>;
   code?: string;
   proof?: string;
   checks: Check[];

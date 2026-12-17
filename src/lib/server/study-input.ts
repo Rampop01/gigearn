@@ -1,6 +1,6 @@
 import "server-only";
 import type { NewStudy } from "./studies";
-import type { Question } from "@/lib/types";
+import { hasOptions, type Question } from "@/lib/types";
 
 /*
   The checks a project's content must pass, shared by creating it and editing a draft.
@@ -25,14 +25,17 @@ export function parseStudy(b: Partial<NewStudy>): NewStudy {
     questions = (Array.isArray(b.questions) ? b.questions : []).slice(0, 40).map((q, i) => {
       const id = `q${i + 1}`;
       const text = clean(q.text, 300);
-      if (q.type === "single") {
-        const options = (q.options ?? []).map((o) => clean(o, 120)).filter(Boolean).slice(0, 10);
-        return { id, type: "single", text, options, gold: q.gold && options.includes(q.gold) ? q.gold : undefined };
+      if (q.type === "single" || q.type === "multi" || q.type === "dropdown") {
+        // options are unique: a duplicate would make two answers look the same
+        const options = [...new Set((q.options ?? []).map((o) => clean(o, 120)).filter(Boolean))].slice(0, q.type === "dropdown" ? 60 : 12);
+        if (q.type === "single") return { id, type: "single", text, options, gold: q.gold && options.includes(q.gold) ? q.gold : undefined };
+        return { id, type: q.type, text, options };
       }
-      if (q.type === "scale") return { id, type: "scale", text, min: clean(q.min, 40) || "Low", max: clean(q.max, 40) || "High" };
+      if (q.type === "scale") return { id, type: "scale", text, min: clean(q.min, 40) || "Low", max: clean(q.max, 40) || "High", points: q.points === 10 ? 10 : 5 };
+      if (q.type === "short") return { id, type: "short", text };
       return { id, type: "text", text };
     });
-    if (!questions.length || questions.some((q) => !q.text || (q.type === "single" && q.options.length < 2)))
+    if (!questions.length || questions.some((q) => !q.text || (hasOptions(q) && q.options.length < 2)))
       throw new Error("Every question needs text, and choice questions need at least 2 options");
   }
   let externalUrl: string | undefined;

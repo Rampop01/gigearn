@@ -1,19 +1,20 @@
 import { getPayoutFor, submit } from "@/lib/server/studies";
 import { payQueued } from "@/lib/server/payouts";
 import { bad, body, uid } from "@/lib/server/http";
+import type { Answer } from "@/lib/types";
 
 export async function POST(req: Request, ctx: RouteContext<"/api/studies/[id]/submit">) {
   const me = uid(req);
   if (!me) return bad("Missing user", 401);
   const { id } = await ctx.params;
-  const b = await body<{ answers?: Record<string, string | number>; code?: string; proof?: string }>(req);
+  const b = await body<{ answers?: Record<string, Answer>; code?: string; proof?: string }>(req);
   if (!b) return bad("Invalid JSON");
   const answers =
     b.answers && typeof b.answers === "object"
       ? Object.fromEntries(
           Object.entries(b.answers)
             .slice(0, 60)
-            .map(([k, v]) => [k.slice(0, 20), typeof v === "number" ? v : String(v).slice(0, 4000)]),
+            .map(([k, v]) => [k.slice(0, 20), typeof v === "number" ? v : Array.isArray(v) ? v.slice(0, 60).map((x) => String(x).slice(0, 120)) : String(v).slice(0, 4000)]),
         )
       : undefined;
   let submission;

@@ -35,10 +35,13 @@ export function useSaved<T>(key: string | null, value: T, restore: (saved: T) =>
   }, [key, maxAgeDays]);
 
   const json = JSON.stringify(value);
+  // the untouched form isn't worth keeping (and "start over" puts it back to this)
+  const blank = useRef(json);
   useEffect(() => {
     if (!key || !ready.current) return;
     try {
-      localStorage.setItem(key, JSON.stringify({ v: JSON.parse(json), at: Date.now() }));
+      if (json === blank.current) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify({ v: JSON.parse(json), at: Date.now() }));
     } catch {
       // storage full or blocked: the form still works, it just won't survive a refresh
     }

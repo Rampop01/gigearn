@@ -4,7 +4,7 @@ import { all, get, newCompletionCode, newId, newStudyId, run } from "./db";
 import { verify } from "./verify";
 import { grant } from "@/lib/fiber/treasury";
 import { clean, parseStudy } from "./study-input";
-import { FEE_RATE, MIN_FUNDING_CKB, REPORT_REASONS, type Check, type Payout, type Question, type ReportReason, type Study, type StudyKind, type StudyPrivate, type Submission } from "@/lib/types";
+import { FEE_RATE, MIN_FUNDING_CKB, REPORT_REASONS, type Answer, type Check, type Payout, type Question, type ReportReason, type Study, type StudyKind, type StudyPrivate, type Submission } from "@/lib/types";
 
 type Row = Record<string, unknown>;
 
@@ -418,19 +418,19 @@ function toPayout(r: Row): Payout {
 }
 
 /** What the AI check reads: each written answer with its question, or a task's proof with its brief. */
-function writtenItems(study: Study, input: { answers?: Record<string, string | number>; proof?: string }) {
+function writtenItems(study: Study, input: { answers?: Record<string, Answer>; proof?: string }) {
   if (study.kind === "job") {
     if (study.deliverable === "link") return [];
     return [{ asked: [study.brief, study.criteria && `What counts as done: ${study.criteria}`].filter(Boolean).join("\n"), answer: input.proof ?? "" }];
   }
   if (study.kind !== "survey") return [];
-  return (study.questions ?? []).filter((q) => q.type === "text").map((q) => ({ asked: q.text, answer: String(input.answers?.[q.id] ?? "") }));
+  return (study.questions ?? []).filter((q) => q.type === "text" || q.type === "short").map((q) => ({ asked: q.text, answer: String(input.answers?.[q.id] ?? "") }));
 }
 
 export async function submit(
   studyId: string,
   worker: string,
-  input: { answers?: Record<string, string | number>; code?: string; proof?: string },
+  input: { answers?: Record<string, Answer>; code?: string; proof?: string },
 ): Promise<Submission> {
   const study = await getStudy(studyId);
   if (!study) throw new Error("Not found");

@@ -7,7 +7,7 @@ import AppHeader from "@/components/app/AppHeader";
 import { StatusPill } from "@/components/studio/StudioHome";
 import FundPanel from "./FundPanel";
 import { api, fmtCkb, participantCode } from "@/lib/client";
-import { KIND_LABEL, REPORT_REASONS, type Check, type ReportReason, type StudyPrivate, type Submission } from "@/lib/types";
+import { KIND_LABEL, REPORT_REASONS, answerText, hasOptions, type Check, type ReportReason, type StudyPrivate, type Submission } from "@/lib/types";
 
 const TONE: Record<Check["status"], string> = { pass: "#22a565", flag: "#f5b700", fail: "#e0492f" };
 const SUB_TONE: Record<Submission["status"], string> = { approved: "#22a565", review: "#f5b700", rejected: "#e0492f", started: "#b9b09c" };
@@ -116,7 +116,7 @@ function EditWording({ study, onDone }: { study: StudyPrivate; onDone: (saved: b
             <label key={q.id} className="block">
               <span className="text-cream-dim">
                 Question {i + 1}
-                {q.type === "single" ? ` · options: ${q.options.join(", ")}` : ""}
+                {hasOptions(q) ? ` · options: ${q.options.join(", ")}` : ""}
               </span>
               <input value={q.text} onChange={(e) => setQuestions((qs) => qs.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} maxLength={300} className={input} />
             </label>
@@ -252,7 +252,7 @@ export default function StudyManage() {
       participantCode(s.worker),
       s.status,
       s.submittedAt ? new Date(s.submittedAt).toISOString() : "",
-      ...(study.kind === "survey" ? qs.map((q) => String(s.answers?.[q.id] ?? "")) : study.kind === "external" ? [s.code ?? ""] : [s.proof ?? ""]),
+      ...(study.kind === "survey" ? qs.map((q) => answerText(s.answers?.[q.id])) : study.kind === "external" ? [s.code ?? ""] : [s.proof ?? ""]),
     ]);
     const csv = [head, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a");
@@ -411,7 +411,7 @@ export default function StudyManage() {
                           {(study.questions ?? []).map((q) => (
                             <div key={q.id}>
                               <dt className="text-cream-dim">{q.text}</dt>
-                              <dd className="mt-0.5 whitespace-pre-wrap">{String(s.answers?.[q.id] ?? "–")}</dd>
+                              <dd className="mt-0.5 whitespace-pre-wrap">{answerText(s.answers?.[q.id]) || "–"}</dd>
                             </div>
                           ))}
                         </dl>

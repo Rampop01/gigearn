@@ -10,9 +10,9 @@ import { Logo } from "@/components/brand/Logo";
 import { api, effectiveUid, fmtCkb, participantCode } from "@/lib/client";
 import { useWallet } from "@/lib/wallet/WalletProvider";
 import { useSaved } from "@/lib/useSaved";
-import { KIND_LABEL, type Question, type Study, type Submission } from "@/lib/types";
+import { KIND_LABEL, type Answer, type Question, type Study, type Submission } from "@/lib/types";
 
-type Answers = Record<string, string | number>;
+type Answers = Record<string, Answer>;
 
 /** Worker view of one project: survey, external survey (completion code) or task. */
 export default function TaskFlow() {
@@ -211,7 +211,16 @@ function Survey({ study, onStart, onSubmit }: { study: Study; onStart: () => Pro
   const q = qs[i];
   const last = i === qs.length - 1;
   const value = answers[q.id];
-  const ok = value !== undefined && (q.type !== "text" || String(value).trim().split(/\s+/).length >= 3);
+  // what counts as answered: a pick, at least one box, a line of text, or a few words for a paragraph
+  const ok =
+    value !== undefined &&
+    (Array.isArray(value)
+      ? value.length > 0
+      : q.type === "text"
+        ? String(value).trim().split(/\s+/).length >= 3
+        : q.type === "short"
+          ? String(value).trim().length > 0
+          : true);
 
   return (
     <>
@@ -505,25 +514,31 @@ function Step({ n, done, dye, title, text }: { n: number; done: boolean; dye: st
   );
 }
 
-function QuestionInput({ q, value, dye, onChange }: { q: Question; value: string | number | undefined; dye: string; onChange: (v: string | number) => void }) {
-  if (q.type === "single") {
+function QuestionInput({ q, value, dye, onChange }: { q: Question; value: Answer | undefined; dye: string; onChange: (v: Answer) => void }) {
+  if (q.type === "single" || q.type === "multi") {
+    // radio buttons pick one; checkboxes pick any number
+    const many = q.type === "multi";
+    const picked = Array.isArray(value) ? value : typeof value === "string" ? [value] : [];
     return (
       <div className="space-y-2.5">
+        {many && <p className="text-sm text-cream-dim">Choose all that apply.</p>}
         {q.options.map((o) => {
-          const on = value === o;
+          const on = picked.includes(o);
           return (
             <button
               key={o}
-              onClick={() => onChange(o)}
+              role={many ? "checkbox" : "radio"}
+              aria-checked={on}
+              onClick={() => onChange(many ? (on ? picked.filter((x) => x !== o) : [...picked, o]) : o)}
               className="relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border px-5 py-4 text-left text-lg transition active:scale-[0.98]"
               style={{ borderColor: on ? dye : "rgba(244,234,213,0.12)", background: on ? `${dye}1f` : "rgba(22,22,27,0.55)" }}
             >
               <span className="absolute bottom-0 left-0 h-[3px] transition-all duration-500 ease-out" style={{ width: on ? "100%" : "0%", background: dye, boxShadow: `0 0 14px ${dye}` }} />
               <span
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition"
+                className={`flex h-6 w-6 shrink-0 items-center justify-center border-2 transition ${many ? "rounded-md" : "rounded-full"}`}
                 style={{ borderColor: on ? dye : "rgba(244,234,213,0.3)", background: on ? dye : "transparent" }}
               >
-                {on && <span className="h-2 w-2 rounded-full bg-ink" />}
+                {on && (many ? <span className="text-sm font-black leading-none text-ink">✓</span> : <span className="h-2 w-2 rounded-full bg-ink" />)}
               </span>
               {o}
             </button>
@@ -532,16 +547,36 @@ function QuestionInput({ q, value, dye, onChange }: { q: Question; value: string
       </div>
     );
   }
+  if (q.type === "dropdown") {
+    return (
+      <select
+        value={typeof value === "string" ? value : ""}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-2xl border border-cream/12 bg-dusk/60 px-5 py-4 text-lg outline-none focus:border-cream/35"
+        style={{ borderColor: typeof value === "string" && value ? dye : undefined }}
+      >
+        <option value="" disabled>
+          Choose…
+        </option>
+        {q.options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    );
+  }
   if (q.type === "scale") {
     const v = typeof value === "number" ? value : 0;
+    const points = q.points === 10 ? 10 : 5;
     return (
       <div>
-        <div className="flex justify-between gap-2">
-          {[1, 2, 3, 4, 5].map((n) => (
+        <div className={`flex justify-between ${points === 10 ? "gap-1.5" : "gap-2"}`}>
+          {Array.from({ length: points }, (_, k) => k + 1).map((n) => (
             <button
               key={n}
               onClick={() => onChange(n)}
-              className="flex aspect-square max-h-24 flex-1 items-center justify-center rounded-2xl border font-display text-2xl font-extrabold transition active:scale-95"
+              className={`flex aspect-square max-h-24 flex-1 items-center justify-center rounded-2xl border font-display font-extrabold transition active:scale-95 ${points === 10 ? "text-lg sm:text-2xl" : "text-2xl"}`}
               style={{
                 borderColor: n <= v ? dye : "rgba(244,234,213,0.12)",
                 background: n <= v ? `${dye}${n === v ? "" : "33"}` : "rgba(22,22,27,0.55)",
@@ -561,6 +596,17 @@ function QuestionInput({ q, value, dye, onChange }: { q: Question; value: string
     );
   }
   const text = typeof value === "string" ? value : "";
+  if (q.type === "short") {
+    return (
+      <input
+        value={text}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={200}
+        placeholder={q.placeholder ?? "Your answer"}
+        className="w-full rounded-2xl border border-cream/12 bg-dusk/60 px-5 py-4 text-lg outline-none placeholder:text-cream/30 focus:border-cream/35"
+      />
+    );
+  }
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   const strength = Math.min(1, words / 25);
   return (
