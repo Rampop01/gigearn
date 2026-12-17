@@ -36,6 +36,9 @@ export default function Hero() {
           <Link href="/studio" className="hidden rounded-full px-4 py-2 text-cream-dim hover:text-cream sm:inline-block">
             Post a project
           </Link>
+          <Link href="/try" className="mr-1 rounded-full border border-gold/50 px-4 py-2 font-semibold text-gold transition hover:bg-gold/10">
+            Try it
+          </Link>
           <span className="mr-2 hidden rounded-full border border-cream/15 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-gold sm:inline-block">
             Testnet
           </span>

@@ -32,6 +32,9 @@ export default function AppHeader({ right }: { right?: React.ReactNode }) {
         <span className="hidden rounded-full border border-gold/30 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-gold sm:inline-block">
           Testnet
         </span>
+        <Link href="/try" className="hidden rounded-full border border-gold/40 px-3 py-1 text-xs font-semibold text-gold transition hover:bg-gold/10 lg:inline-block">
+          Try it
+        </Link>
         {right}
         <ThemeToggle />
         <Bell />
