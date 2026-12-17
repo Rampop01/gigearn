@@ -54,8 +54,9 @@ export async function grantStarter(address: string): Promise<{ txHash: string; a
 
 /*
   Treasury payments go out one at a time, so each is built after the last one's spent cells are
-  marked in the shared client (see signer()). If one still clashes with a transaction we didn't
-  send ("PoolRejectedRBF" or a double spend), wait for the next block and build it again.
+  marked in the shared client (see signer()). If one still clashes ("PoolRejectedRBF", a double
+  spend, or a node that hasn't seen our last change cell yet), wait for the next block and build
+  it again from confirmed cells.
 */
 let queue: Promise<unknown> = Promise.resolve();
 const CLASH = /RBF|Duplicated|DoubleSpend|double spend|Resolve failed|Dead|Unknown\(OutPoint/i;
@@ -71,9 +72,9 @@ export function grant(address: string, ckb: bigint | string): Promise<string> {
 }
 
 async function sendWithRetry(address: string, ckb: bigint | string): Promise<string> {
-  const s = signer();
-  const { script: lock } = await ccc.Address.fromString(address, s.client);
   for (let i = 1; ; i++) {
+    const s = signer();
+    const { script: lock } = await ccc.Address.fromString(address, s.client);
     try {
       const tx = ccc.Transaction.from({ outputs: [{ lock, capacity: ccc.fixedPointFrom(ckb.toString()) }] });
       await tx.completeInputsByCapacity(s);
@@ -81,6 +82,9 @@ async function sendWithRetry(address: string, ckb: bigint | string): Promise<str
       return await s.sendTransaction(tx);
     } catch (e) {
       if (i >= TRIES || !CLASH.test((e as Error).message)) throw e;
+      // the public RPC is several nodes: one may not know a change cell we just made yet. Forget
+      // what the client remembers and build again from cells the chain has confirmed.
+      treasurySigner = undefined;
       await new Promise((r) => setTimeout(r, BLOCK_WAIT_MS));
     }
   }
