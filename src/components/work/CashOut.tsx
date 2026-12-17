@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { account, api, fmtCkb } from "@/lib/client";
 import { MIN_CASHOUT_CKB, useWallet, type CashStep } from "@/lib/wallet/WalletProvider";
+import { NIGERIAN_BANKS } from "@/lib/banks";
 
 /*
   "Your wallet": what the worker has earned that is still in their payment channel, and a way to
@@ -20,6 +21,9 @@ const STEP_LABEL: Record<CashStep["stage"], string> = {
   sending: "Send your earnings to your address",
   done: "Done",
 };
+type Naira = { joined: boolean; bank: string | null; waiting: number; rate: number | null };
+const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
+
 const short = (s: string) => `${s.slice(0, 10)}…${s.slice(-6)}`;
 
 export default function CashOut() {
@@ -29,6 +33,11 @@ export default function CashOut() {
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState(() => (typeof window === "undefined" ? "" : (localStorage.getItem("gigearn.cashoutTo") ?? account()?.address ?? "")));
   const [step, setStep] = useState<CashStep | null>(null);
+  // "ckb" works today; "naira" (to a Nigerian bank account) is coming soon: a waitlist for now
+  const [method, setMethod] = useState<"ckb" | "naira">("ckb");
+  const [ngn, setNgn] = useState<Naira | null>(null);
+  const [bank, setBank] = useState("");
+  const [joining, setJoining] = useState(false);
   const [err, setErr] = useState("");
   const busy = step !== null && step.stage !== "done" && !err;
   const ready = wallet?.phase === "ready";
@@ -47,6 +56,29 @@ export default function CashOut() {
       clearInterval(t);
     };
   }, [refresh]);
+
+  const openWith = (m: "ckb" | "naira") => {
+    setStep(null);
+    setErr("");
+    setMethod(m);
+    setOpen(true);
+    void api<Naira>("/api/wallet/naira")
+      .then((n) => {
+        setNgn(n);
+        if (n.bank) setBank(n.bank);
+      })
+      .catch(() => {});
+  };
+
+  const joinNaira = async () => {
+    setJoining(true);
+    try {
+      setNgn(await api<Naira>("/api/wallet/naira", { body: { bank: bank || undefined, earnedCkb: inChannel ?? undefined } }));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setJoining(false);
+  };
 
   if (!wallet) return null;
   const amount = inChannel ?? 0;
@@ -102,17 +134,14 @@ export default function CashOut() {
           </p>
         )}
       </div>
-      <button
-        disabled={!ready || !enough}
-        onClick={() => {
-          setStep(null);
-          setErr("");
-          setOpen(true);
-        }}
-        className="rounded-full bg-gold px-6 py-3 font-bold text-ink transition disabled:opacity-35"
-      >
-        Cash out
-      </button>
+      <div className="flex flex-col items-stretch gap-2 sm:items-end">
+        <button disabled={!ready || !enough} onClick={() => openWith("ckb")} className="rounded-full bg-gold px-6 py-3 font-bold text-ink transition disabled:opacity-35">
+          Cash out
+        </button>
+        <button onClick={() => openWith("naira")} className="text-xs text-cream-dim underline-offset-4 hover:text-gold hover:underline">
+          Want naira in your bank? Coming soon
+        </button>
+      </div>
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/70 backdrop-blur-sm sm:items-center sm:p-6" onClick={() => !busy && setOpen(false)}>
@@ -124,6 +153,76 @@ export default function CashOut() {
             </p>
 
             {!step && (
+              <div className="mt-6 flex rounded-full bg-night p-1 text-sm" role="tablist" aria-label="How to receive your money">
+                {(
+                  [
+                    ["ckb", "CKB address"],
+                    ["naira", "Bank account (₦)"],
+                  ] as const
+                ).map(([m, label]) => (
+                  <button
+                    key={m}
+                    role="tab"
+                    aria-selected={method === m}
+                    onClick={() => setMethod(m)}
+                    className={`flex-1 rounded-full px-4 py-2 font-semibold transition ${method === m ? "bg-cream text-ink" : "text-cream-dim"}`}
+                  >
+                    {label}
+                    {m === "naira" && <span className={`ml-1.5 text-[10px] uppercase tracking-wider ${method === m ? "text-ink/60" : "text-gold"}`}>soon</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {!step && method === "naira" && (
+              <div className="mt-6">
+                <p className="text-lg font-semibold">Cash out to your bank in naira is coming soon.</p>
+                {ngn?.rate && amount > 0 ? (
+                  <p className="mt-2 text-cream/80">
+                    Your {fmtCkb(Math.floor(amount * 100) / 100)} CKB would be about <b className="text-gold">{naira(amount * ngn.rate)}</b> at today&apos;s CKB price.
+                  </p>
+                ) : ngn?.rate ? (
+                  <p className="mt-2 text-cream/80">Today 100 CKB is about <b className="text-gold">{naira(100 * ngn.rate)}</b>.</p>
+                ) : null}
+                <p className="mt-3 text-sm leading-relaxed text-cream/70">
+                  We&apos;re adding transfers to Nigerian bank accounts through a licensed partner. Until then, cash out to a CKB address. Join the list and
+                  we&apos;ll tell you when naira is ready.
+                </p>
+                {ngn?.joined ? (
+                  <p className="mt-5 rounded-2xl bg-kente/10 px-4 py-3 text-sm text-kente">
+                    You&apos;re on the list{ngn.bank ? ` (${ngn.bank})` : ""}. We&apos;ll let you know when naira cash-out is ready.
+                  </p>
+                ) : (
+                  <>
+                    <label className="mt-5 block text-sm text-cream-dim" htmlFor="naira-bank">
+                      Your bank (optional; we never ask for your account number here)
+                    </label>
+                    <select
+                      id="naira-bank"
+                      value={bank}
+                      onChange={(e) => setBank(e.target.value)}
+                      className="mt-2 w-full rounded-2xl border border-cream/12 bg-night/70 px-4 py-3.5 text-sm outline-none focus:border-gold/60"
+                    >
+                      <option value="">Choose your bank…</option>
+                      {NIGERIAN_BANKS.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                    {err && <p className="mt-4 rounded-xl bg-madder/10 px-3 py-2 text-sm text-madder">{err}</p>}
+                    <button onClick={() => void joinNaira()} disabled={joining} className="mt-6 w-full rounded-full bg-gold py-3.5 font-bold text-ink disabled:opacity-40">
+                      {joining ? "Adding you…" : "Tell me when naira is ready"}
+                    </button>
+                  </>
+                )}
+                <button onClick={() => setMethod("ckb")} className="mt-4 w-full text-sm text-cream-dim underline-offset-4 hover:underline">
+                  Cash out to a CKB address instead
+                </button>
+              </div>
+            )}
+
+            {!step && method === "ckb" && (
               <>
                 <label className="mt-6 block text-sm text-cream-dim" htmlFor="cashout-to">
                   Send to your CKB testnet address
@@ -147,7 +246,10 @@ export default function CashOut() {
                   two. Your 100 CKB channel deposit stays in your GigEarn wallet, and a new channel opens for your next payouts.
                 </p>
                 {err && <p className="mt-4 rounded-xl bg-madder/10 px-3 py-2 text-sm text-madder">{err}</p>}
-                <button onClick={go} disabled={!to.trim()} className="mt-6 w-full rounded-full bg-gold py-3.5 font-bold text-ink disabled:opacity-40">
+                {(!ready || !enough) && (
+                  <p className="mt-4 text-sm text-cream-dim">You can cash out to a CKB address once you have {MIN_CASHOUT_CKB} CKB in your wallet.</p>
+                )}
+                <button onClick={go} disabled={!to.trim() || !ready || !enough} className="mt-6 w-full rounded-full bg-gold py-3.5 font-bold text-ink disabled:opacity-40">
                   Cash out {fmtCkb(Math.floor(amount * 100) / 100)} CKB
                 </button>
               </>

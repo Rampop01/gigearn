@@ -132,6 +132,14 @@ const SCHEMA = `
     seen_at BIGINT NOT NULL
   );
   INSERT INTO wallet_nodes (pubkey, uid, seen_at) SELECT pubkey, uid, updated_at FROM wallets ON CONFLICT DO NOTHING;
+  -- workers who want their earnings paid to a Nigerian bank account in naira (not built yet):
+  -- the bank's name only, never an account number
+  CREATE TABLE IF NOT EXISTS naira_waitlist (
+    uid TEXT PRIMARY KEY,
+    bank TEXT,
+    earned_ckb DOUBLE PRECISION,
+    at BIGINT NOT NULL
+  );
   -- a worker moving earnings out of their channel to a CKB address of their own
   CREATE TABLE IF NOT EXISTS cashouts (
     id TEXT PRIMARY KEY,
