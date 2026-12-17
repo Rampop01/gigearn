@@ -33,7 +33,7 @@ export default function Hero() {
             How it works
           </a>
           <Link href="/studio" className="hidden rounded-full px-4 py-2 text-cream-dim hover:text-cream sm:inline-block">
-            For researchers
+            Post a project
           </Link>
           <span className="mr-2 hidden rounded-full border border-cream/15 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-gold sm:inline-block">
             Testnet

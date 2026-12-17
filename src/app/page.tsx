@@ -62,7 +62,7 @@ export default function Home() {
             </span>
           </Link>
           <Link href="/studio" className="group panel woven rounded-[28px] p-7 sm:p-10">
-            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-gold">For researchers</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-gold">For teams and researchers</p>
             <h3 className="mt-3 font-display text-4xl font-extrabold leading-[0.95] tracking-tight [font-stretch:85%] sm:text-5xl">
               Real people.
               <br />
