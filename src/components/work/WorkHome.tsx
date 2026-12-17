@@ -95,7 +95,7 @@ export default function WorkHome() {
         <div className="pointer-events-none relative flex min-h-[360px] flex-col justify-between gap-8 p-6 sm:p-8 lg:min-h-[340px] lg:p-10">
           <div className="flex items-start justify-between gap-4">
             <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-cream-dim">You&apos;ve earned</p>
-            <p className="text-right text-xs text-cream/70">
+            <p className="max-w-[16rem] rounded-2xl bg-ink/75 px-3.5 py-2 text-right text-xs leading-snug text-cream/90 backdrop-blur-md sm:max-w-none sm:rounded-full">
               <span className="font-display text-sm font-bold text-cream">Your cloth</span>
               <span> · {payouts.length ? "each stripe is a payout, tap one for its receipt" : "every payout adds a stripe"}</span>
             </p>
