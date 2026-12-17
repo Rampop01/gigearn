@@ -9,7 +9,7 @@ import { FEE_RATE, MIN_FUNDING_CKB, REPORT_REASONS, type Answer, type Check, typ
 
 type Row = Record<string, unknown>;
 
-const DYES = ["#f5b700", "#22a565", "#e0492f", "#f4ead5"]; // the footer stripe's colours
+const DYES = ["#f5b700", "#22a565", "#e0492f", "#4a86e8"]; // gold, green, madder, indigo: readable on both themes
 
 function toStudy(r: Row): StudyPrivate {
   return {

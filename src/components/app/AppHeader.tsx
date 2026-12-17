@@ -14,7 +14,7 @@ export default function AppHeader({ right }: { right?: React.ReactNode }) {
   return (
     <header className="flex items-center justify-between gap-3">
       <Link href="/" aria-label="GigEarn home">
-        <Logo />
+        <Logo className="[&>span]:hidden sm:[&>span]:inline" />
       </Link>
       <nav className="relative flex rounded-full border border-cream/10 bg-night/80 p-1 text-sm font-semibold">
         <span
@@ -28,7 +28,7 @@ export default function AppHeader({ right }: { right?: React.ReactNode }) {
           Research
         </Link>
       </nav>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-2">
         <span className="hidden rounded-full border border-gold/30 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-gold sm:inline-block">
           Testnet
         </span>

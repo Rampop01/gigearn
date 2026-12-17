@@ -131,6 +131,8 @@ const SCHEMA = `
     uid TEXT NOT NULL,
     seen_at BIGINT NOT NULL
   );
+  -- cream projects vanished on the light theme; they now take indigo
+  UPDATE studies SET dye = '#4a86e8' WHERE dye = '#f4ead5';
   INSERT INTO wallet_nodes (pubkey, uid, seen_at) SELECT pubkey, uid, updated_at FROM wallets ON CONFLICT DO NOTHING;
   -- in-app notifications. key makes each event notify once (e.g. paid:<payout id>)
   CREATE TABLE IF NOT EXISTS notifications (
