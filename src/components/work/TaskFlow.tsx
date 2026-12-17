@@ -67,20 +67,29 @@ export default function TaskFlow() {
 
   return (
     <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-8 pt-4 sm:max-w-2xl sm:px-6 lg:grid lg:max-w-7xl lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:gap-14 lg:px-10 lg:pt-6">
+      {/* one bar across the page; below it the side cards and the task start at the same height */}
+      <header className="flex items-center gap-3 lg:col-span-2 lg:mb-10">
+        <Link href="/work" className="hidden lg:block" aria-label="GigEarn">
+          <Logo />
+        </Link>
+        <button
+          onClick={() => router.push("/work")}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-cream/8 text-lg lg:order-last"
+          aria-label="Back to projects"
+        >
+          ✕
+        </button>
+        <span className="flex-1 truncate font-mono text-xs text-cream-dim lg:hidden">
+          {study.id} · {KIND_LABEL[study.kind]}
+        </span>
+        <span className="ml-auto rounded-full px-3 py-1.5 font-display text-sm font-extrabold" style={{ background: `${study.dye}22`, color: study.dye }}>
+          {fmtCkb(study.reward)} CKB
+        </span>
+      </header>
+
       <StudyAside study={study} />
 
-      <div className="flex min-h-[calc(100svh-2rem)] flex-col lg:mx-auto lg:w-full lg:max-w-2xl">
-        <header className="flex items-center gap-3">
-          <button onClick={() => router.push("/work")} className="flex h-10 w-10 items-center justify-center rounded-full bg-cream/8 text-lg" aria-label="Back to projects">
-            ✕
-          </button>
-          <span className="flex-1 truncate font-mono text-xs text-cream-dim lg:hidden">
-            {study.id} · {KIND_LABEL[study.kind]}
-          </span>
-          <span className="ml-auto rounded-full px-3 py-1.5 font-display text-sm font-extrabold" style={{ background: `${study.dye}22`, color: study.dye }}>
-            {fmtCkb(study.reward)} CKB
-          </span>
-        </header>
+      <div className="flex min-h-[calc(100svh-5rem)] flex-col lg:mx-auto lg:min-h-[calc(100svh-9rem)] lg:w-full lg:max-w-2xl">
 
         {finished ? (
           <Result study={study} sub={sub} onChange={setSub} />
@@ -112,9 +121,6 @@ function StudyAside({ study }: { study: Study }) {
   return (
     <aside className="hidden lg:block">
       <div className="sticky top-6 space-y-5">
-        <Link href="/work">
-          <Logo />
-        </Link>
         <div className="panel overflow-hidden rounded-[28px]">
           <Cloth payouts={FOOTER_DYES.map((dye, i) => ({ id: `s${i}`, amount: 6, dye }))} height={110} />
           <div className="p-6">
@@ -156,7 +162,7 @@ function StudyAside({ study }: { study: Study }) {
 
 function Intro({ study, children }: { study: Study; children: React.ReactNode }) {
   return (
-    <section className="rise mt-10 flex-1 lg:mt-[8vh]">
+    <section className="rise mt-10 flex-1 lg:mt-0">
       <p className="font-mono text-[11px] uppercase tracking-[0.3em]" style={{ color: study.dye }}>
         {KIND_LABEL[study.kind]} · {study.org}
       </p>
@@ -233,7 +239,7 @@ function Survey({ study, onStart, onSubmit }: { study: Study; onStart: () => Pro
           />
         ))}
       </div>
-      <section key={q.id} className="rise mt-10 flex-1 lg:mt-[8vh]">
+      <section key={q.id} className="rise mt-10 flex-1 lg:mt-0">
         <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-cream-dim">
           Question {i + 1} of {qs.length}
         </p>
@@ -374,7 +380,7 @@ function Result({ study, sub, onChange }: { study: Study; sub: Submission; onCha
   const tone = sub.status === "approved" ? "#22a565" : sub.status === "review" ? "#f5b700" : "#e0492f";
   const title = sub.status === "approved" ? (paid ? "Paid." : "Approved.") : sub.status === "review" ? "Waiting for review." : "Not approved.";
   return (
-    <section className="rise mt-10 flex-1 lg:mt-[8vh]">
+    <section className="rise mt-10 flex-1 lg:mt-0">
       <p className="font-mono text-[11px] uppercase tracking-[0.3em]" style={{ color: tone }}>
         You already did this one
       </p>
