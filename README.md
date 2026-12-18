@@ -4,6 +4,10 @@ Students, researchers and teams post surveys and paid tasks. People anywhere ans
 
 Built for the CKBoost "Show Me the Use Case" Fiber hackathon. **Testnet only.**
 
+- Live: https://gigearn.netlify.app
+- How to test it, screen by screen: https://gigearn.netlify.app/try
+- Demo video: https://youtu.be/-AzI3BbVeNA
+
 ## Why
 
 For workers:
@@ -19,17 +23,64 @@ For the people asking:
 
 GigEarn checks each submission when it comes in and pays for the ones that pass. Anyone with a browser can take part, wherever they are. Fiber makes a single 8 CKB payment cheap and instant, so there is no minimum and no waiting.
 
-## What you can do
+## Three kinds of project
 
-**As a researcher (Research tab)** you create a project. Each project gets an ID like `GE-QK7KQ` and a share link. There are three kinds:
+A researcher picks one of three kinds. Each is checked differently, because each gives GigEarn different things to look at.
 
-- **Survey built here.** Questions are written in GigEarn, and you can add an attention check with a known correct answer.
-- **Your own survey link** (Google Forms, Typeform, ...). Workers open your link with `?gigearn_id=W-XXXXXX` added so you can match responses. You put the completion code GigEarn gives you on the last page of your survey. Workers paste it back to get paid.
-- **A paid task or small job.** For example, testing an app, writing a review, or labelling data. You write a brief and say what proof you want, either text or a link. You approve or reject each submission yourself, and approval pays the worker.
+| Kind | Where the work happens | How it's checked | When the worker is paid |
+|---|---|---|---|
+| **Survey built here** | On GigEarn | Time taken, attention checks, AI read of written answers, worker trust | The moment the checks pass |
+| **Your own survey link** (Google Forms, Typeform, ...) | On the researcher's own form | Time taken, the completion code from the form's last page, worker trust | The moment the checks pass |
+| **Task** (test an app, write a review, label data) | Anywhere; the worker sends proof as text or a link | Proof is there, AI read against the brief, worker trust, then the researcher | When the researcher approves |
 
-The project page shows submissions with the result of each check. You can approve, reject with a reason, or export a CSV.
+A survey built on GigEarn can be checked by GigEarn alone. An outside form can't be read by GigEarn, so the completion code proves the worker reached the end. A task can only be judged by a person, so the payment waits for the researcher.
 
-**As a worker (Earn tab)** you pick a project or open one by its ID, do it, and watch the checks run. If it passes, you are paid. Each payout adds a band to your "cloth" on the Earn page.
+## User flow
+
+### Researcher
+
+1. Open **Research** and choose a kind of project.
+2. Describe it: title, who you are, a one-line summary. This is what workers see in their list.
+3. Add the content:
+   - Survey: questions (multiple choice, checkboxes, dropdown, short answer, paragraph, 1–5 or 1–10 scale) and any number of attention checks.
+   - Own survey link: paste your form's link. GigEarn makes a completion code (or use your own) and a closing message to paste on your form's last page.
+   - Task: the steps, the proof you want (a written answer or a link) and what makes an answer acceptable.
+4. **People and pay:** reward per person, number of places, estimated minutes. For surveys, choose *Pay instantly* when every check passes or *I review each one*, and what happens when a check fails: *Hold the payment for me* (default) or *Reject automatically*.
+5. **Fund it.** Pay the rewards plus the 10% fee once, on chain: with JoyID, or from any CKB wallet by sending the exact amount shown and pasting the transaction hash. The project goes live when the payment is confirmed (about a minute).
+6. **Share** the project ID (`GE-XXXXX`) or link. It also appears in every worker's list.
+7. **Run it.** The project page lists every submission with its four checks. Release or reject held ones (rejecting needs a reason the worker will read), answer workers who ask for a second look, and **Export CSV** for the answers.
+8. **Close it.** Unused budget goes back to the address that paid, and the refund transaction is linked.
+
+### Worker
+
+1. Open **Earn**. No sign-up: the browser gets its own Fiber node, and the first time GigEarn opens a payment channel to it (1–3 minutes). The chip says **Fiber wallet ready** when it's done.
+2. Pick a project from **Ready for you**, or paste an ID under **Have a project ID?**
+3. Do it: answer the survey, or open the outside form and paste its code back, or do the task and send the proof.
+4. Watch the four checks. If they pass, the reward arrives over Fiber in under a second, with a receipt showing the Fiber payment hash and how long it took. Each payout is woven into the worker's "cloth" on the Earn page.
+5. Held or rejected work shows why. A worker can ask the researcher to look again, once per submission.
+6. The bell lists every payment and decision.
+7. **Cash out** from 62 CKB to any CKB address: the browser closes its channel on chain and sends the earnings there.
+
+### A payout, step by step
+
+```mermaid
+sequenceDiagram
+    participant W as Worker's browser (Fiber WASM node)
+    participant A as GigEarn app
+    participant H as GigEarn hub (fnn)
+    participant T as Treasury (on chain)
+    W->>A: opens Earn for the first time
+    A->>T: send ~170 CKB starter (channel reserve)
+    T-->>W: on-chain transfer
+    A->>H: open_channel(one_way: true, 600 CKB)
+    H-->>W: channel ready
+    W->>A: submits work
+    A->>A: four checks pass (or researcher approves)
+    A->>H: send_payment(keysend, reward)
+    H-->>W: payment over the channel
+    A->>H: get_payment → settled, time taken
+    A-->>W: receipt: amount, payment hash, seconds
+```
 
 ## How a submission is checked
 
@@ -110,6 +161,18 @@ The Fiber node itself stays in the browser that made it. Signing in on a second 
 | Workers cashing out | Working on testnet: channel close, then an on-chain transfer to the worker's address |
 | AI check | Working: a model on Groq, with the effort score as a fallback |
 | Accounts | Optional sign-in with JoyID; anonymous use still works |
+| Asking for a second look | Working: a worker can ask once per held or rejected submission; the researcher approves and pays, or keeps the rejection with a reply |
+| Notifications | Working: payouts, decisions, review requests, funding, full projects, refunds and cash-outs |
+| Outside survey codes | Working: GigEarn makes a code (or takes the researcher's own) and a closing message to paste on the form |
+| Editing a project | Everything while it's an unpaid draft; only the wording once it's live |
+| Cash-out to a bank account in naira | **Not built.** The tab says "coming soon" and only collects interest; it sends no money |
+
+### Stand-ins
+
+- **Sample form** (`/sample-survey`): plays the part of a researcher's own Google Form so the outside-survey flow can be tried without one. It shows the completion code of whichever project opened it. Any real form link works in its place.
+- **Naira cash-out:** "coming soon", as above.
+
+Everything in the payment path (funding, Fiber payouts, cash-out, refunds) runs for real on testnet.
 
 ## Run it
 
@@ -121,7 +184,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. Four example projects are created on first run. Projects, submissions and checks work without a Fiber node. Payouts need the hub and the treasury (below); until those are running, approved payouts wait in the queue.
+Open http://localhost:3000. Four example projects are created on first run, one of each kind plus a second survey (`GE-EARN1`, `GE-CMUTE`, `GE-FORM7`, `GE-TEST3`). Projects, submissions and checks work without a Fiber node. Payouts need the hub and the treasury (below); until those are running, approved payouts wait in the queue.
 
 The browser needs `crossOriginIsolated` for the WASM node. `next.config.ts` sends the COOP/COEP headers for this.
 
@@ -166,7 +229,7 @@ The researcher pays the rewards up front, plus a 10% platform fee. Unused budget
 ## Code map
 
 ```
-src/app/                pages and API routes (/work, /studio, /lab, /api/*)
+src/app/                pages and API routes (/work, /studio, /try, /sample-survey, /lab, /api/*)
 src/components/work/    worker screens and the payout moment
 src/components/studio/  researcher screens
 src/components/loom/    the weave graphics (hero, cloth, checks)
