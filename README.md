@@ -124,6 +124,43 @@ Code: `src/lib/server/funding.ts`, `closeAndRefund` in `src/lib/server/studies.t
 
 ## How Fiber is used
 
+### Why Fiber
+
+GigEarn pays per answer, usually 5–15 CKB for a few minutes' work. That can't be paid on CKB directly: every on-chain output must hold at least about 61 CKB, and each transaction waits for a block. Fiber payment channels remove both limits. Once a worker's channel is open, any amount reaches them in under a second for almost no fee, so each answer can be paid the moment it passes, with no minimum and no batching.
+
+### The parts
+
+```mermaid
+flowchart LR
+    subgraph Browser["Worker's browser"]
+        W["Fiber node<br/>(fiber-js, WASM)"]
+    end
+    subgraph Server["GigEarn server (Netlify)"]
+        A["Next.js app<br/>checks · payout queue"]
+        H["Fiber hub<br/>(fnn v0.10.1)"]
+    end
+    DB[("Postgres<br/>projects · submissions<br/>payouts · hub snapshot")]
+    T["Treasury key<br/>(on-chain CKB)"]
+    C["Customer<br/>(JoyID or any CKB wallet)"]
+    CKB[["CKB testnet"]]
+
+    W <-->|"wss: one-way channel,<br/>keysend payouts"| H
+    A -->|"RPC: open_channel,<br/>send_payment, get_payment"| H
+    A <--> DB
+    C -->|"funds a project on chain"| CKB
+    A -->|"checks the funding tx"| CKB
+    T -->|"worker reserve, refunds"| CKB
+    W -->|"cash-out: close channel,<br/>send earnings"| CKB
+```
+
+### Measured on testnet
+
+- Worker wallet and channel ready: 1–3 minutes, the first time only.
+- Payout from approval to settled: 0.1–0.6 seconds (0.33 s in the demo video).
+- Example transactions from the demo: a cash-out of 65 CKB to a worker's own address, [0x296cc860…1fc472](https://testnet.explorer.nervos.org/transaction/0x296cc860b97779f7d0eddb599b0aa425e11b7656d0debc8fe01c7d57661fc472).
+
+### How it works
+
 - **Hub:** we run our own `fnn` v0.10.1 node on testnet. It holds the payout funds.
 - **Worker node:** each worker's browser runs a Fiber node using `@nervosnetwork/fiber-js` (WASM). It connects to the hub over WebSocket.
 - **Payout path:**
