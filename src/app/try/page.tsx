@@ -340,8 +340,7 @@ export default function TryPage() {
         <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-gold">Try it · CKB testnet</p>
         <h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight [font-stretch:88%] sm:text-6xl">GigEarn, screen by screen</h1>
         <p className="mt-5 text-lg leading-relaxed text-cream/80">
-          Every screen a worker and a researcher see, in order, with what to do on each. Everything runs on CKB testnet with real Fiber payments. Use desktop Chrome or
-          Edge. The worker side needs nothing and takes about 10 minutes; the researcher side needs a little testnet CKB.
+          Every screen a worker and a researcher see, in order, with what to do on each. Everything runs on CKB testnet with real Fiber payments. The worker side needs nothing and takes about 10 minutes; the researcher side needs a little testnet CKB.
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-cream/70">
           <span className="flex items-center gap-2">
